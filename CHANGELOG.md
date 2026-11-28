@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.3](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.12.2...v0.12.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* **i18n:** match each catalogue's plural rule to current CLDR ([4faaee4](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/4faaee4d5ff1f58af424d81433f04caf2ae032f5))
+* **panels:** pause pinning in a channel that refuses it ([fe9f7cf](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/fe9f7cfe2cf430c7558e77b6186ffd73b8db173a))
+
 ## [0.12.2](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.12.1...v0.12.2) (2026-10-21)
 
 
