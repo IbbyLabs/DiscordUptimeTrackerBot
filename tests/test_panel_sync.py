@@ -366,3 +366,27 @@ def test_it_leaves_another_messages_pin_notice_alone() -> None:
 
     assert other.deleted == 0
   asyncio.run(run())
+
+
+class RefusingMessage(FakeMessage):
+    async def pin(self, **_):
+        self.pin_calls += 1
+        raise discord.Forbidden(type("R", (), {"status": 403, "reason": "Forbidden"})(), "Missing Permissions")
+
+
+# A channel without Manage Messages refuses every pin; retrying each cycle only fills the log.
+def test_a_refused_pin_is_not_retried_every_cycle() -> None:
+  async def run():
+    cog = _cog(None)
+    channel = FakeChannel()
+    message = RefusingMessage(900, channel=channel)
+
+    await cog.pin_panel_message("outages", message)
+    await cog.pin_panel_message("outages", message)
+    await cog.pin_panel_message("outages", message)
+
+    assert message.pin_calls == 1
+    other_panel = RefusingMessage(901, channel=channel)
+    await cog.pin_panel_message("history", other_panel)
+    assert other_panel.pin_calls == 1
+  asyncio.run(run())

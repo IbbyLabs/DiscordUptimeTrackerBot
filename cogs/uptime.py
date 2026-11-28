@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from urllib.parse import urlparse
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
@@ -41,6 +42,8 @@ log = logging.getLogger("uptimebot.cogs.uptime")
 # How far back to look for the pin notice. Discord posts it immediately after
 # the pin, so anything beyond the newest few messages is a different pin.
 PIN_NOTICE_SEARCH_LIMIT = 5
+# How long a channel that refused a pin is left alone before the bot tries again.
+PIN_REFUSED_BACKOFF_SECONDS = 6 * 60 * 60
 PANEL_KEYS = ("outages", "known_issues", "history")
 # The words the page prints when nothing is impacted.
 ALL_CLEAR = "All Systems Operational"
@@ -1026,13 +1029,26 @@ class UptimeCog(commands.Cog):
     async def pin_panel_message(self, panel: str, message: discord.Message) -> None:
         """Pin a panel so it stays reachable without scrolling."""
 
+        refused = self.__dict__.setdefault("_pin_refused_until", {})
+        key = (getattr(message.channel, "id", None), panel)
+        now = time.monotonic()
+        if refused.get(key, 0) > now:
+            return
         try:
             await message.pin()
         except discord.NotFound:
             return
+        except discord.Forbidden as exc:
+            refused[key] = now + PIN_REFUSED_BACKOFF_SECONDS
+            log.warning(
+                "Could not pin the %s panel in channel %s, so pinning there pauses for %d hours: %s",
+                panel, key[0], PIN_REFUSED_BACKOFF_SECONDS // 3600, exc,
+            )
+            return
         except discord.HTTPException as exc:
             log.warning("Could not pin the %s panel: %s", panel, exc)
             return
+        refused.pop(key, None)
         await self.remove_pin_notice(message)
 
     async def remove_pin_notice(self, message: discord.Message) -> None:
