@@ -12,7 +12,7 @@ msgstr ""
 "Last-Translator: in-house translation\n"
 "Language: tr\n"
 "Language-Team: Turkish\n"
-"Plural-Forms: nplurals=1; plural=0;\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -55,6 +55,7 @@ msgstr "Büyük kesintiler. Tüm geçmiş durum sayfasında."
 msgid "{count} service is not responding."
 msgid_plural "{count} services are not responding."
 msgstr[0] "{count} servis yanıt vermiyor."
+msgstr[1] "{count} servis yanıt vermiyor."
 
 #: incidents.py:274
 msgid "Outage started"
@@ -73,6 +74,7 @@ msgstr "Tüm servisler yeniden yanıt veriyor."
 msgid "{count} service is responding again."
 msgid_plural "{count} services are responding again."
 msgstr[0] "{count} servis yeniden yanıt veriyor."
+msgstr[1] "{count} servis yeniden yanıt veriyor."
 
 #: incidents.py:293
 msgid "Back up"
@@ -93,6 +95,7 @@ msgstr "{start} tarihinden beri"
 msgid "{count} service not responding"
 msgid_plural "{count} services not responding"
 msgstr[0] "{count} servis yanıt vermiyor"
+msgstr[1] "{count} servis yanıt vermiyor"
 
 #: panels.py:35 ui/status_layout.py:130
 #, python-brace-format
@@ -171,6 +174,7 @@ msgstr "Duyuru"
 msgid "Affects {names} and {n} more"
 msgid_plural "Affects {names} and {n} more"
 msgstr[0] "{names} ve {n} servisi daha etkiliyor"
+msgstr[1] "{names} ve {n} servisi daha etkiliyor"
 
 #: cogs/uptime.py:420
 #, python-brace-format
@@ -221,12 +225,14 @@ msgstr "Tüm sistemler çalışıyor"
 msgid "{n} Service Down"
 msgid_plural "{n} Services Down"
 msgstr[0] "{n} servise erişilemiyor"
+msgstr[1] "{n} servise erişilemiyor"
 
 #: cogs/uptime.py:657
 #, python-brace-format
 msgid "{n} Service Unstable"
 msgid_plural "{n} Services Unstable"
 msgstr[0] "{n} servis kararsız"
+msgstr[1] "{n} servis kararsız"
 
 #: cogs/uptime.py:663
 msgid "Under Maintenance"
@@ -250,6 +256,7 @@ msgstr "çalışıyor"
 msgid "{n} service affected"
 msgid_plural "{n} services affected"
 msgstr[0] "{n} servis etkilendi"
+msgstr[1] "{n} servis etkilendi"
 
 #: cogs/uptime.py:808
 msgid "Some services are behind authentication and marked with a lock."
@@ -265,12 +272,14 @@ msgstr "%{percent} çalışma süresi"
 msgid "Refreshed {count} uptime tracker message."
 msgid_plural "Refreshed {count} uptime tracker messages."
 msgstr[0] "{count} durum takip mesajı yenilendi."
+msgstr[1] "{count} durum takip mesajı yenilendi."
 
 #: cogs/uptime.py:1143
 #, python-brace-format
 msgid "Sent {count} alert."
 msgid_plural "Sent {count} alerts."
 msgstr[0] "{count} uyarı gönderildi."
+msgstr[1] "{count} uyarı gönderildi."
 
 #: cogs/uptime.py:1163 cogs/uptime.py:1190 cogs/uptime.py:1322
 #: ui/status_layout.py:91
@@ -393,6 +402,7 @@ msgstr "Bu sunucuda durum uyarıları artık kapalı."
 msgid "{n} panel removed."
 msgid_plural "{n} panels removed."
 msgstr[0] "{n} panel kaldırıldı."
+msgstr[1] "{n} panel kaldırıldı."
 
 #: cogs/uptime.py:1465
 msgid "Stop tracking the live uptime message for this guild"
@@ -455,6 +465,7 @@ msgstr "Durum sayfası bunun ne zaman oluşturulduğunu belirtmedi"
 msgid "{count} more not shown here"
 msgid_plural "{count} more not shown here"
 msgstr[0] "{count} tane daha burada gösterilmiyor"
+msgstr[1] "{count} tane daha burada gösterilmiyor"
 
 #: ui/status_layout.py:255 ui/status_layout.py:324
 #, python-brace-format
@@ -523,6 +534,7 @@ msgstr "Son olaylar"
 msgid "{count} older not shown here"
 msgid_plural "{count} older not shown here"
 msgstr[0] "{count} eski kayıt burada gösterilmiyor"
+msgstr[1] "{count} eski kayıt burada gösterilmiyor"
 
 #: ui/status_layout.py:506
 msgid "Up"
@@ -589,18 +601,21 @@ msgstr "Son kontroller"
 msgid "Last check"
 msgid_plural "Last {n} checks"
 msgstr[0] "Son {n} kontrol"
+msgstr[1] "Son {n} kontrol"
 
 #: ui/status_layout.py:703
 #, python-brace-format
 msgid "{n} period"
 msgid_plural "{n} periods"
 msgstr[0] "{n} dönem"
+msgstr[1] "{n} dönem"
 
 #: ui/status_layout.py:709
 #, python-brace-format
 msgid "{n} with an outage"
 msgid_plural "{n} with an outage"
 msgstr[0] "{n} tanesinde kesinti"
+msgstr[1] "{n} tanesinde kesinti"
 
 #: ui/status_layout.py:713
 msgid "no outages"
@@ -611,6 +626,7 @@ msgstr "kesinti yok"
 msgid "{n} with slow or failed checks"
 msgid_plural "{n} with slow or failed checks"
 msgstr[0] "{n} tanesinde yavaş veya başarısız kontrol"
+msgstr[1] "{n} tanesinde yavaş veya başarısız kontrol"
 
 #: ui/status_layout.py:727
 msgid "partial history"

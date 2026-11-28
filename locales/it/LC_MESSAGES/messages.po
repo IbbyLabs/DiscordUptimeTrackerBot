@@ -12,7 +12,7 @@ msgstr ""
 "Last-Translator: in-house translation\n"
 "Language: it\n"
 "Language-Team: Italian\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -56,6 +56,7 @@ msgid "{count} service is not responding."
 msgid_plural "{count} services are not responding."
 msgstr[0] "{count} servizio non risponde."
 msgstr[1] "{count} servizi non rispondono."
+msgstr[2] "{count} servizi non rispondono."
 
 #: incidents.py:274
 msgid "Outage started"
@@ -75,6 +76,7 @@ msgid "{count} service is responding again."
 msgid_plural "{count} services are responding again."
 msgstr[0] "{count} servizio risponde di nuovo."
 msgstr[1] "{count} servizi rispondono di nuovo."
+msgstr[2] "{count} servizi rispondono di nuovo."
 
 #: incidents.py:293
 msgid "Back up"
@@ -96,6 +98,7 @@ msgid "{count} service not responding"
 msgid_plural "{count} services not responding"
 msgstr[0] "{count} servizio non risponde"
 msgstr[1] "{count} servizi non rispondono"
+msgstr[2] "{count} servizi non rispondono"
 
 #: panels.py:35 ui/status_layout.py:130
 #, python-brace-format
@@ -175,6 +178,7 @@ msgid "Affects {names} and {n} more"
 msgid_plural "Affects {names} and {n} more"
 msgstr[0] "Riguarda {names} e {n} altro"
 msgstr[1] "Riguarda {names} e altri {n}"
+msgstr[2] "Riguarda {names} e altri {n}"
 
 #: cogs/uptime.py:420
 #, python-brace-format
@@ -226,6 +230,7 @@ msgid "{n} Service Down"
 msgid_plural "{n} Services Down"
 msgstr[0] "{n} servizio non raggiungibile"
 msgstr[1] "{n} servizi non raggiungibili"
+msgstr[2] "{n} servizi non raggiungibili"
 
 #: cogs/uptime.py:657
 #, python-brace-format
@@ -233,6 +238,7 @@ msgid "{n} Service Unstable"
 msgid_plural "{n} Services Unstable"
 msgstr[0] "{n} servizio instabile"
 msgstr[1] "{n} servizi instabili"
+msgstr[2] "{n} servizi instabili"
 
 #: cogs/uptime.py:663
 msgid "Under Maintenance"
@@ -257,6 +263,7 @@ msgid "{n} service affected"
 msgid_plural "{n} services affected"
 msgstr[0] "{n} servizio coinvolto"
 msgstr[1] "{n} servizi coinvolti"
+msgstr[2] "{n} servizi coinvolti"
 
 #: cogs/uptime.py:808
 msgid "Some services are behind authentication and marked with a lock."
@@ -273,6 +280,7 @@ msgid "Refreshed {count} uptime tracker message."
 msgid_plural "Refreshed {count} uptime tracker messages."
 msgstr[0] "Aggiornato {count} messaggio del monitor."
 msgstr[1] "Aggiornati {count} messaggi del monitor."
+msgstr[2] "Aggiornati {count} messaggi del monitor."
 
 #: cogs/uptime.py:1143
 #, python-brace-format
@@ -280,6 +288,7 @@ msgid "Sent {count} alert."
 msgid_plural "Sent {count} alerts."
 msgstr[0] "Inviato {count} avviso."
 msgstr[1] "Inviati {count} avvisi."
+msgstr[2] "Inviati {count} avvisi."
 
 #: cogs/uptime.py:1163 cogs/uptime.py:1190 cogs/uptime.py:1322
 #: ui/status_layout.py:91
@@ -403,6 +412,7 @@ msgid "{n} panel removed."
 msgid_plural "{n} panels removed."
 msgstr[0] "{n} pannello rimosso."
 msgstr[1] "{n} pannelli rimossi."
+msgstr[2] "{n} pannelli rimossi."
 
 #: cogs/uptime.py:1465
 msgid "Stop tracking the live uptime message for this guild"
@@ -466,6 +476,7 @@ msgid "{count} more not shown here"
 msgid_plural "{count} more not shown here"
 msgstr[0] "{count} altro non mostrato qui"
 msgstr[1] "altri {count} non mostrati qui"
+msgstr[2] "altri {count} non mostrati qui"
 
 #: ui/status_layout.py:255 ui/status_layout.py:324
 #, python-brace-format
@@ -535,6 +546,7 @@ msgid "{count} older not shown here"
 msgid_plural "{count} older not shown here"
 msgstr[0] "{count} più vecchio non mostrato qui"
 msgstr[1] "altri {count} più vecchi non mostrati qui"
+msgstr[2] "altri {count} più vecchi non mostrati qui"
 
 #: ui/status_layout.py:506
 msgid "Up"
@@ -602,6 +614,7 @@ msgid "Last check"
 msgid_plural "Last {n} checks"
 msgstr[0] "Ultimo controllo"
 msgstr[1] "Ultimi {n} controlli"
+msgstr[2] "Ultimi {n} controlli"
 
 #: ui/status_layout.py:703
 #, python-brace-format
@@ -609,6 +622,7 @@ msgid "{n} period"
 msgid_plural "{n} periods"
 msgstr[0] "{n} periodo"
 msgstr[1] "{n} periodi"
+msgstr[2] "{n} periodi"
 
 #: ui/status_layout.py:709
 #, python-brace-format
@@ -616,6 +630,7 @@ msgid "{n} with an outage"
 msgid_plural "{n} with an outage"
 msgstr[0] "{n} con un disservizio"
 msgstr[1] "{n} con un disservizio"
+msgstr[2] "{n} con un disservizio"
 
 #: ui/status_layout.py:713
 msgid "no outages"
@@ -627,6 +642,7 @@ msgid "{n} with slow or failed checks"
 msgid_plural "{n} with slow or failed checks"
 msgstr[0] "{n} con controlli lenti o falliti"
 msgstr[1] "{n} con controlli lenti o falliti"
+msgstr[2] "{n} con controlli lenti o falliti"
 
 #: ui/status_layout.py:727
 msgid "partial history"

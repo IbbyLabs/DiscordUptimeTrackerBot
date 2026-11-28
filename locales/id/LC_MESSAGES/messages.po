@@ -12,7 +12,7 @@ msgstr ""
 "Last-Translator: in-house translation\n"
 "Language: id\n"
 "Language-Team: Indonesian\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -55,7 +55,6 @@ msgstr "Gangguan besar. Riwayat lengkap ada di halaman status."
 msgid "{count} service is not responding."
 msgid_plural "{count} services are not responding."
 msgstr[0] "{count} layanan tidak merespons."
-msgstr[1] "{count} layanan tidak merespons."
 
 #: incidents.py:274
 msgid "Outage started"
@@ -74,7 +73,6 @@ msgstr "Semua layanan sudah merespons kembali."
 msgid "{count} service is responding again."
 msgid_plural "{count} services are responding again."
 msgstr[0] "{count} layanan sudah merespons kembali."
-msgstr[1] "{count} layanan sudah merespons kembali."
 
 #: incidents.py:293
 msgid "Back up"
@@ -95,7 +93,6 @@ msgstr "sejak {start}"
 msgid "{count} service not responding"
 msgid_plural "{count} services not responding"
 msgstr[0] "{count} layanan tidak merespons"
-msgstr[1] "{count} layanan tidak merespons"
 
 #: panels.py:35 ui/status_layout.py:130
 #, python-brace-format
@@ -174,7 +171,6 @@ msgstr "Pengumuman"
 msgid "Affects {names} and {n} more"
 msgid_plural "Affects {names} and {n} more"
 msgstr[0] "Memengaruhi {names} dan {n} lainnya"
-msgstr[1] "Memengaruhi {names} dan {n} lainnya"
 
 #: cogs/uptime.py:420
 #, python-brace-format
@@ -225,14 +221,12 @@ msgstr "Semua sistem berjalan normal"
 msgid "{n} Service Down"
 msgid_plural "{n} Services Down"
 msgstr[0] "{n} layanan mati"
-msgstr[1] "{n} layanan mati"
 
 #: cogs/uptime.py:657
 #, python-brace-format
 msgid "{n} Service Unstable"
 msgid_plural "{n} Services Unstable"
 msgstr[0] "{n} layanan tidak stabil"
-msgstr[1] "{n} layanan tidak stabil"
 
 #: cogs/uptime.py:663
 msgid "Under Maintenance"
@@ -256,7 +250,6 @@ msgstr "normal"
 msgid "{n} service affected"
 msgid_plural "{n} services affected"
 msgstr[0] "{n} layanan terdampak"
-msgstr[1] "{n} layanan terdampak"
 
 #: cogs/uptime.py:808
 msgid "Some services are behind authentication and marked with a lock."
@@ -272,14 +265,12 @@ msgstr "{percent}% waktu aktif"
 msgid "Refreshed {count} uptime tracker message."
 msgid_plural "Refreshed {count} uptime tracker messages."
 msgstr[0] "{count} pesan pemantau diperbarui."
-msgstr[1] "{count} pesan pemantau diperbarui."
 
 #: cogs/uptime.py:1143
 #, python-brace-format
 msgid "Sent {count} alert."
 msgid_plural "Sent {count} alerts."
 msgstr[0] "{count} notifikasi terkirim."
-msgstr[1] "{count} notifikasi terkirim."
 
 #: cogs/uptime.py:1163 cogs/uptime.py:1190 cogs/uptime.py:1322
 #: ui/status_layout.py:91
@@ -402,7 +393,6 @@ msgstr "Notifikasi status di server ini sudah dinonaktifkan."
 msgid "{n} panel removed."
 msgid_plural "{n} panels removed."
 msgstr[0] "{n} panel dihapus."
-msgstr[1] "{n} panel dihapus."
 
 #: cogs/uptime.py:1465
 msgid "Stop tracking the live uptime message for this guild"
@@ -465,7 +455,6 @@ msgstr "Halaman status tidak mencantumkan kapan ini dibuat"
 msgid "{count} more not shown here"
 msgid_plural "{count} more not shown here"
 msgstr[0] "{count} lainnya tidak ditampilkan di sini"
-msgstr[1] "{count} lainnya tidak ditampilkan di sini"
 
 #: ui/status_layout.py:255 ui/status_layout.py:324
 #, python-brace-format
@@ -534,7 +523,6 @@ msgstr "Insiden terbaru"
 msgid "{count} older not shown here"
 msgid_plural "{count} older not shown here"
 msgstr[0] "{count} catatan lama tidak ditampilkan di sini"
-msgstr[1] "{count} catatan lama tidak ditampilkan di sini"
 
 #: ui/status_layout.py:506
 msgid "Up"
@@ -601,21 +589,18 @@ msgstr "Pemeriksaan terbaru"
 msgid "Last check"
 msgid_plural "Last {n} checks"
 msgstr[0] "{n} pemeriksaan terakhir"
-msgstr[1] "{n} pemeriksaan terakhir"
 
 #: ui/status_layout.py:703
 #, python-brace-format
 msgid "{n} period"
 msgid_plural "{n} periods"
 msgstr[0] "{n} periode"
-msgstr[1] "{n} periode"
 
 #: ui/status_layout.py:709
 #, python-brace-format
 msgid "{n} with an outage"
 msgid_plural "{n} with an outage"
 msgstr[0] "{n} dengan gangguan"
-msgstr[1] "{n} dengan gangguan"
 
 #: ui/status_layout.py:713
 msgid "no outages"
@@ -626,7 +611,6 @@ msgstr "tanpa gangguan"
 msgid "{n} with slow or failed checks"
 msgid_plural "{n} with slow or failed checks"
 msgstr[0] "{n} dengan pemeriksaan lambat atau gagal"
-msgstr[1] "{n} dengan pemeriksaan lambat atau gagal"
 
 #: ui/status_layout.py:727
 msgid "partial history"
