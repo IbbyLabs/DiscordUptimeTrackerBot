@@ -14,6 +14,8 @@ from ui.kit import (
     alerts_url,
     head,
     kit_for,
+    parse_time,
+    percent_text,
     plain_cause,
     state_accent,
     state_thumbnail,
@@ -129,20 +131,10 @@ def service_headline(name: str, state: str, translate: Translator) -> str:
 
 
 def _discord_time(value: Any) -> str:
-    if not value:
-        return "—"
-    try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
+    parsed = parse_time(value) if value else None
+    if parsed is None:
         return "—"
     return f"<t:{int(parsed.timestamp())}:R>"
-
-
-def _percent(value: Any, translate: Translator, places: int) -> str:
-    number = float(value)
-    if number >= 100:
-        return translate.decimal(100, 0) + "%"
-    return translate.decimal(number, places) + "%"
 
 
 class WindowButton(ui.Button["HostLayout"]):
@@ -284,7 +276,7 @@ class HostLayout(ui.LayoutView):
         for key, label, places in windows_shown:
             if windows.get(key) is None:
                 continue
-            value = _percent(windows[key], _, places)
+            value = percent_text(windows[key], _, places)
             parts.append(f"{label} **{value}**" if key == "d30" else f"{label} {value}")
         if not parts:
             return ""

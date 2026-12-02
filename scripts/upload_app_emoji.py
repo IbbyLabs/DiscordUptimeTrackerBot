@@ -62,8 +62,17 @@ def _image(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", type=Path, default=ROOT / "assets" / "emoji")
-    parser.add_argument("--dry-run", action="store_true", help="say what would change, change nothing")
-    parser.add_argument("--replace", action="store_true", help="delete and re-upload emoji that already exist")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="say what would change, change nothing"
+    )
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help=(
+            "delete and re-upload emoji that already exist; a failed upload leaves"
+            " that emoji missing until the next run"
+        ),
+    )
     args = parser.parse_args()
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -87,7 +96,11 @@ def main() -> int:
     except urllib.error.HTTPError as exc:
         log.error("Discord refused the request with HTTP %s; check the token", exc.code)
         return 1
-    existing = {e["name"]: str(e["id"]) for e in (listed or {}).get("items", [])}  # type: ignore[union-attr]
+    except urllib.error.URLError as exc:
+        log.error("Could not reach Discord: %s", exc.reason)
+        return 1
+    items = (listed or {}).get("items", [])  # type: ignore[union-attr]
+    existing = {e["name"]: str(e["id"]) for e in items}
     log.info("Application %s has %d emoji already", app_id, len(existing))
 
     failed = 0
@@ -100,16 +113,29 @@ def main() -> int:
             action = "replace" if name in existing else "upload"
             log.info("Would %s %s from %s", action, name, path.name)
             continue
+        replaced = False
         try:
             if name in existing:
                 _request(token, "DELETE", f"/applications/{app_id}/emojis/{existing[name]}")
+                replaced = True
             created = _request(
-                token, "POST", f"/applications/{app_id}/emojis", {"name": name, "image": _image(path)}
+                token,
+                "POST",
+                f"/applications/{app_id}/emojis",
+                {"name": name, "image": _image(path)},
             )
             log.info("Uploaded %s as %s", name, created["id"])  # type: ignore[index]
-        except (urllib.error.HTTPError, ValueError) as exc:
+        except (urllib.error.URLError, ValueError) as exc:
             failed += 1
-            log.error("Failed to upload %s: %s", name, exc)
+            if replaced:
+                log.error(
+                    "Deleted %s but failed to upload its replacement, so it stays missing"
+                    " until the next run; the bot draws unicode for it meanwhile: %s",
+                    name,
+                    exc,
+                )
+            else:
+                log.error("Failed to upload %s: %s", name, exc)
     if failed:
         log.error("%d emoji failed; the bot draws unicode for those until they exist", failed)
     return 1 if failed else 0

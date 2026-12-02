@@ -38,6 +38,7 @@ from ui.kit import (
     NoticeLayout,
     duration_text,
     kit_for,
+    percent_value,
     plain_cause,
     seconds_between,
 )
@@ -163,6 +164,10 @@ def is_bot_owner():
     return app_commands.check(predicate)
 
 
+class MissingManageGuild(app_commands.CheckFailure):
+    """Raised by can_manage_guild, so the reply can name the permission."""
+
+
 def can_manage_guild():
     """Whoever administers this server, plus the instance owner.
 
@@ -177,9 +182,17 @@ def can_manage_guild():
         if owner_id is not None and interaction.user.id == owner_id:
             return True
         perms = getattr(interaction.user, "guild_permissions", None)
-        return bool(perms and perms.manage_guild)
+        if perms and perms.manage_guild:
+            return True
+        raise MissingManageGuild()
 
     return app_commands.check(predicate)
+
+
+def _permission_name(permission: str) -> str:
+    """Discord's display name for a permission flag, such as Manage Server."""
+    words = permission.replace("guild", "server").replace("_", " ")
+    return words.title()
 
 
 class UptimeCog(commands.Cog):
@@ -995,18 +1008,20 @@ class UptimeCog(commands.Cog):
             if facts:
                 head += " · " + " · ".join(facts)
             windows = service.get("uptimeWindows") or {}
-            if windows.get("d30") is not None:
-                percent = float(windows["d30"])
-                shown = _.decimal(100, 0) if percent >= 100 else _.decimal(percent, 2)
+            month = percent_value(windows.get("d30"))
+            overall = percent_value(service.get("uptimePercent"))
+            if month is not None:
+                shown = _.decimal(100, 0) if month >= 100 else _.decimal(month, 2)
                 # TRANSLATORS: Small print under a service. {percent} is a number; the sign
                 # follows it.
                 uptime = _("{percent}% over 30 days").format(percent=shown)
-            else:
+            elif overall is not None:
                 # The sign trails the placeholder rather than following it with
                 # a space: "% u" reads as a printf conversion.
-                uptime = _("uptime {percent}%").format(
-                    percent=_.decimal(float(service.get("uptimePercent") or 0))
-                )
+                uptime = _("uptime {percent}%").format(percent=_.decimal(overall))
+            else:
+                lines.append(head)
+                continue
             lines.append(f"{head}\n-# {uptime}")
         return lines
 
@@ -1446,7 +1461,11 @@ class UptimeCog(commands.Cog):
         self, interaction: discord.Interaction, error: app_commands.AppCommandError
     ) -> None:
         """A real answer when a check stops a command, rather than Discord's timeout."""
-        settings = await self.guild_render_settings(interaction.guild_id)
+        try:
+            settings = await self.guild_render_settings(interaction.guild_id)
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception("Failed to load guild settings for an error reply; using defaults")
+            settings = {"healthy": None, "page_url": None, "translate": translator_for(None)}
         _ = settings["translate"]
         if isinstance(error, app_commands.CommandOnCooldown):
             seconds = max(1, round(error.retry_after))
@@ -1458,7 +1477,23 @@ class UptimeCog(commands.Cog):
                 # TRANSLATORS: {seconds} is a whole number of seconds.
                 detail=_("Try again in {seconds} s.").format(seconds=seconds),
             )
-        elif isinstance(error, app_commands.CheckFailure):
+        elif isinstance(error, app_commands.BotMissingPermissions):
+            missing = [_permission_name(p) for p in error.missing_permissions]
+            log.warning("Missing permissions in channel %s: %s", interaction.channel_id, missing)
+            view = self.notice(
+                # TRANSLATORS: Reply when the bot itself lacks a Discord permission here.
+                # {permissions} is a list of Discord's own permission names.
+                _.ngettext(
+                    "I’m missing the {permissions} permission here.",
+                    "I’m missing the {permissions} permissions here.",
+                    len(missing),
+                ).format(permissions=", ".join(missing)),
+                settings,
+                warn=True,
+                # TRANSLATORS: Small print under that reply.
+                detail=_("Ask a server admin to grant it to the bot."),
+            )
+        elif isinstance(error, MissingManageGuild):
             command = interaction.command.qualified_name if interaction.command else ""
             view = self.notice(
                 # TRANSLATORS: Reply when someone without the permission runs a manager command.

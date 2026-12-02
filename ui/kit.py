@@ -7,6 +7,7 @@ wording. Every helper here degrades to plain unicode when an emoji is missing.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -154,6 +155,25 @@ def parse_time(value: Any) -> datetime | None:
     except (ValueError, TypeError):
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def percent_value(value: Any) -> float | None:
+    """A published percentage as a number, or None when it is missing or not one."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def percent_text(value: Any, translate: Translator, places: int) -> str:
+    """A percentage in the reader's notation, or a dash when there is none."""
+    number = percent_value(value)
+    if number is None:
+        return "—"
+    if number >= 100:
+        return translate.decimal(100, 0) + "%"
+    return translate.decimal(number, places) + "%"
 
 
 def seconds_between(start: Any, end: Any = None) -> float | None:

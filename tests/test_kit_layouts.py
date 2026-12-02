@@ -10,7 +10,7 @@ from typing import Any, cast
 import discord
 from discord import app_commands, ui
 
-from cogs.uptime import UptimeCog
+from cogs.uptime import MissingManageGuild, UptimeCog, can_manage_guild
 from incidents import build_page_incident_messages
 from panels import build_panel_specs
 from ui.kit import (
@@ -345,7 +345,7 @@ def _interaction():
 def test_a_failed_permission_check_gets_a_real_answer() -> None:
     cog = _cog(FULL_KIT)
     interaction = _interaction()
-    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), app_commands.CheckFailure()))
+    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), MissingManageGuild()))
     (sent,) = interaction.response.sent
     assert sent["ephemeral"] is True
     body = _text(sent["view"])
@@ -359,6 +359,72 @@ def test_a_cooldown_says_when_to_try_again() -> None:
     cooldown = app_commands.CommandOnCooldown(app_commands.Cooldown(1, 10.0), 7.2)
     asyncio.run(cog.cog_app_command_error(cast(Any, interaction), cooldown))
     assert "Try again in 7 s." in _text(interaction.response.sent[0]["view"])
+
+
+def test_only_the_manage_server_check_claims_manage_server() -> None:
+    cog = _cog(FULL_KIT)
+    for error in (app_commands.NoPrivateMessage(), app_commands.CheckFailure()):
+        interaction = _interaction()
+        asyncio.run(cog.cog_app_command_error(cast(Any, interaction), error))
+        body = _text(interaction.response.sent[0]["view"])
+        assert "Manage Server" not in body, error
+        assert "Something went wrong." in body
+
+
+def test_a_bot_missing_a_permission_says_which() -> None:
+    cog = _cog(FULL_KIT)
+    interaction = _interaction()
+    interaction.channel_id = 5
+    error = app_commands.BotMissingPermissions(["send_messages", "manage_guild"])
+    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), error))
+    body = _text(interaction.response.sent[0]["view"])
+    assert "I’m missing the Send Messages, Manage Server permissions here." in body
+    assert "You need" not in body
+
+
+def test_the_error_reply_survives_a_settings_failure() -> None:
+    cog = _cog(FULL_KIT)
+
+    async def broken(_guild_id):
+        raise RuntimeError("database is locked")
+
+    cast(Any, cog).guild_render_settings = broken
+    interaction = _interaction()
+    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), MissingManageGuild()))
+    assert "You need Manage Server to do that." in _text(interaction.response.sent[0]["view"])
+
+
+def test_the_manage_server_check_raises_its_own_failure() -> None:
+    check = can_manage_guild()(lambda: None).__discord_app_commands_checks__[0]
+    member = SimpleNamespace(id=7, guild_permissions=SimpleNamespace(manage_guild=False))
+    interaction = SimpleNamespace(user=member, client=SimpleNamespace(config=None))
+    try:
+        check(interaction)
+    except MissingManageGuild:
+        pass
+    else:
+        raise AssertionError("a member without Manage Server passed")
+    member.guild_permissions.manage_guild = True
+    assert check(interaction) is True
+
+
+def test_a_missing_or_broken_uptime_window_shows_a_dash() -> None:
+    service = _svc("tio", "UP", uptimeWindows={"h1": None, "h24": "n/a", "d7": 99.9, "d30": None})
+    view = HostLayout(_cog(FULL_KIT), service)
+    assert "**Uptime** · 24h — · 7d 99.90%" in _text(view)
+    _within_limits(view)
+
+
+def test_the_group_view_skips_an_unparsable_uptime() -> None:
+    bad = _svc("a", "UP", uptimeWindows={"d30": "n/a"}, uptimePercent=None)
+    lines = _cog(FULL_KIT)._detail_lines([bad], False)
+    assert lines == ["<:up:1000> **[A](https://a.test/)** · 120 ms"]
+
+
+def test_a_naive_timestamp_is_read_as_utc() -> None:
+    from ui.host_layout import _discord_time
+    assert _discord_time("2026-12-02T07:00:00") == "<t:1796194800:R>"
+    assert _discord_time("not a time") == "—"
 
 
 def test_a_details_button_survives_a_restart() -> None:
