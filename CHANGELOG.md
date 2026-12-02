@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.2](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.1...v0.13.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **board:** word degraded services the way the status page does ([80b6854](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/80b685403deca42d917a29a706e98904c8d6403f))
+* **deps:** require babel 2.19 for the catalogues' CLDR plural rules ([e904d0b](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/e904d0b4e7852538fdca0fc1645152f009d3b5a7))
+
 ## [0.13.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.0...v0.13.1) (2026-12-02)
 
 
