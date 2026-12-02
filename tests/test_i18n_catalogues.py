@@ -295,3 +295,26 @@ def test_every_catalogue_declares_the_plural_rule_cldr_gives() -> None:
             f"plural={expected.plural_expr}. A wrong rule picks the wrong form for "
             f"some counts even when the forms read alike."
         )
+
+
+# Entries reviewed and left in English on purpose, as (locale, msgid). An empty
+# msgstr renders the English source, so anything not listed here is a gap.
+UNTRANSLATED_ON_PURPOSE: set[tuple[str, str]] = set()
+
+
+def _empty_entries(locale_dir=None) -> list[tuple[str, str]]:
+    found = []
+    for locale in catalogues(*([locale_dir] if locale_dir else [])):
+        entries = catalogue_entries(locale, *([locale_dir] if locale_dir else []))
+        found += [(locale, msgid) for msgid, forms in entries.items() if not forms]
+    return found
+
+
+def test_every_message_is_translated_in_every_locale() -> None:
+    gaps = [entry for entry in _empty_entries() if entry not in UNTRANSLATED_ON_PURPOSE]
+    assert not gaps, f"{len(gaps)} untranslated, first {gaps[:5]}"
+
+
+def test_the_translation_guard_catches_an_empty_msgstr(tmp_path) -> None:
+    root = _fixture(tmp_path, '_("hello there")\n', 'msgid "hello there"\nmsgstr ""\n')
+    assert _empty_entries(root / "locales") == [("xx", "hello there")]
