@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import gettext
 
-from babel.core import UnknownLocaleError
-from babel.numbers import format_decimal
+import re
+
+from babel.core import Locale, UnknownLocaleError
+from babel.numbers import format_decimal, format_percent
 from functools import lru_cache
 from pathlib import Path
 
@@ -57,6 +59,24 @@ class Translator:
             )
         except (UnknownLocaleError, ValueError):
             return f"{value:.{places}f}"
+
+    def percent(self, value: float, places: int = 1) -> str:
+        """A percentage with the sign where this locale puts it: 99,9 %, %99,9.
+
+        The sign stays out of translatable strings, where gettext reads "% o"
+        as a printf conversion and the catalogue compile rejects it.
+        """
+
+        if not self.locale:
+            return f"{value:.{places}f}%"
+        try:
+            tag = self.locale.replace("-", "_")
+            pattern = Locale.parse(tag).percent_formats[None].pattern.split(";")[0]
+            if places:
+                pattern = re.sub(r"0(?=[^0]*$)", "0." + "0" * places, pattern, count=1)
+            return format_percent(value / 100, format=pattern, locale=tag)
+        except (UnknownLocaleError, ValueError, KeyError):
+            return f"{value:.{places}f}%"
 
 
 # Cached for the life of the process. A recompiled catalogue needs a restart to

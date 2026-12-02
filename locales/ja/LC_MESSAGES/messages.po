@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DiscordUptimeTrackerBot 0.8.8\n"
 "Report-Msgid-Bugs-To: ibby@ibbylabs.dev\n"
-"POT-Creation-Date: 2026-12-02 08:29+0000\n"
+"POT-Creation-Date: 2026-12-02 08:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: in-house translation\n"
 "Language: ja\n"
@@ -421,12 +421,12 @@ msgstr "一部のサービスは認証が必要で、鍵アイコンを付けて
 msgid "{ms} ms"
 msgstr "{ms} ms"
 
-#. TRANSLATORS: Small print under a service. {percent} is a number; the sign
-#. follows it.
+#. TRANSLATORS: Small print under a service. {percent} is a percentage with
+#. its sign already placed, such as 99.94%.
 #: cogs/uptime.py:1065
-#, python-brace-format, python-format
-msgid "{percent}% over 30 days"
-msgstr "30 日間で {percent}%"
+#, python-brace-format
+msgid "{percent} over 30 days"
+msgstr "30 日間で {percent}"
 
 #: cogs/uptime.py:1069
 #, python-brace-format

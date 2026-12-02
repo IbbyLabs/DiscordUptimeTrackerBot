@@ -211,8 +211,8 @@ def percent_text(value: Any, translate: Translator, places: int) -> str:
     if number is None:
         return "—"
     if number >= 100:
-        return translate.decimal(100, 0) + "%"
-    return translate.decimal(number, places) + "%"
+        return translate.percent(100, 0)
+    return translate.percent(number, places)
 
 
 def seconds_between(start: Any, end: Any = None) -> float | None:

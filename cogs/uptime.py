@@ -1059,10 +1059,10 @@ class UptimeCog(commands.Cog):
             month = percent_value(windows.get("d30"))
             overall = percent_value(service.get("uptimePercent"))
             if month is not None:
-                shown = _.decimal(100, 0) if month >= 100 else _.decimal(month, 2)
-                # TRANSLATORS: Small print under a service. {percent} is a number; the sign
-                # follows it.
-                uptime = _("{percent}% over 30 days").format(percent=shown)
+                shown = _.percent(100, 0) if month >= 100 else _.percent(month, 2)
+                # TRANSLATORS: Small print under a service. {percent} is a percentage with
+                # its sign already placed, such as 99.94%.
+                uptime = _("{percent} over 30 days").format(percent=shown)
             elif overall is not None:
                 # The sign trails the placeholder rather than following it with
                 # a space: "% u" reads as a printf conversion.
