@@ -7,6 +7,7 @@ wording. Every helper here degrades to plain unicode when an emoji is missing.
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from dataclasses import dataclass, field
@@ -20,6 +21,8 @@ from i18n import Translator, translator_for
 
 if TYPE_CHECKING:
     from cogs.uptime import UptimeCog
+
+log = logging.getLogger("uptimebot.ui.kit")
 
 PERIWINKLE = 0x7C8CFF
 UP_GREEN = 0x5BD69A
@@ -72,6 +75,11 @@ BULLETIN_MARK = "📢"
 
 # A Components V2 message allows 40 components. A detail row costs three.
 MAX_DETAIL_SECTIONS = 6
+
+
+def default_settings() -> dict[str, Any]:
+    """Render settings for when a guild's own could not be read."""
+    return {"healthy": None, "page_url": None, "translate": translator_for(None)}
 
 
 def state_accent(state: str | None) -> int:
@@ -251,6 +259,15 @@ class DetailRow:
 BREAK = object()
 
 
+DETAILS_PREFIX = "uptime_host:"
+CUSTOM_ID_LIMIT = 100
+
+
+def details_fit(service_id: str) -> bool:
+    """True when a Details button for this service fits Discord's custom id limit."""
+    return bool(service_id) and len(DETAILS_PREFIX + service_id) <= CUSTOM_ID_LIMIT
+
+
 class HostDetailsButton(
     ui.DynamicItem[ui.Button[Any]], template=r"uptime_host:(?P<service_id>.+)"
 ):
@@ -264,7 +281,7 @@ class HostDetailsButton(
             ui.Button(
                 label=label,
                 style=discord.ButtonStyle.secondary,
-                custom_id=f"uptime_host:{service_id}"[:100],
+                custom_id=DETAILS_PREFIX + service_id,
             )
         )
         self.service_id = service_id
@@ -280,9 +297,19 @@ class HostDetailsButton(
 
     async def callback(self, interaction: discord.Interaction) -> None:
         cog: UptimeCog | None = interaction.client.get_cog("UptimeCog")  # type: ignore[assignment]
-        if cog is None:
+        if cog is not None:
+            await cog.open_host_detail(interaction, self.service_id)
             return
-        await cog.open_host_detail(interaction, self.service_id)
+        log.warning("A Details button was pressed while the tracker was not loaded")
+        settings = default_settings()
+        _ = settings["translate"]
+        view = NoticeLayout(
+            _("Something went wrong."), _("Try again in a minute."), warn=True, **settings
+        )
+        try:
+            await interaction.response.send_message(view=view, ephemeral=True)
+        except discord.HTTPException as exc:
+            log.warning("Could not answer a Details button: %s", exc)
 
 
 def details_button(service_id: str, translate: Translator) -> HostDetailsButton:
@@ -321,7 +348,7 @@ def render_rows(
                 items.append(ui.Separator())
             continue
         if isinstance(row, DetailRow):
-            if sections < max_sections and row.service_id:
+            if sections < max_sections and details_fit(row.service_id):
                 flush()
                 items.append(
                     ui.Section(

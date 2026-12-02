@@ -7,7 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import aiohttp
 import discord
+import pytest
 from discord import app_commands, ui
 
 from cogs.uptime import MissingManageGuild, UptimeCog, can_manage_guild
@@ -191,13 +193,64 @@ def test_without_app_emoji_the_headline_carries_the_state_instead() -> None:
     assert head.content.startswith("## 🟣 All systems operational")
 
 
-def test_a_large_outage_stays_inside_both_limits_and_names_everyone() -> None:
-    services = [_svc(f"svc{i}", "DOWN", f"Group {i % 25}") for i in range(40)]
-    services += [_svc(f"ok{i}", "UP", f"Group {i % 25}") for i in range(80)]
-    view = StatusLayout(_cog(FULL_KIT), _data(services))
+LONG_KIT = EmojiKit({name: 1234567890123456789 + i for i, name in enumerate(APP_EMOJI_NAMES)})
+LONG_ERROR = "proxy_error: upstream closed the connection before sending a complete response body " + "x" * 16
+
+
+def _mass_outage(down=100):
+    """The real 108-service fixture with `down` of them failing on long errors."""
+    data = json.load(open(FIXTURES / "status.json"))
+    for service in data["services"][:down]:
+        service["displayState"] = "DOWN"
+        service["downSince"] = "2026-12-02T06:00:00Z"
+        service["last"] = {**service["last"], "state": "DOWN", "error": LONG_ERROR[:100]}
+    total = len(data["services"])
+    data["summary"] = {"up": total - down, "down": down, "degraded": 0}
+    return data
+
+
+def _more_count(view) -> int:
+    found = re.findall(r"(\d+) more not shown here", _text(view))
+    return sum(int(n) for n in found)
+
+
+def test_a_mass_outage_board_fits_and_counts_what_it_left_out() -> None:
+    data = _mass_outage()
+    view = StatusLayout(_cog(LONG_KIT), data)
     _within_limits(view)
+    assert view.content_length() <= 3800
     assert len(_detail_ids(view)) == 5
-    assert "more not shown here" in _text(view)
+    shown = _text(view).count("· down for")
+    assert shown + _more_count(view) >= 100
+
+
+def test_a_mass_outage_panel_fits_and_counts_what_it_left_out() -> None:
+    cog = _cog(LONG_KIT)
+    spec = _specs(cog, _mass_outage())["outages"]
+    view = PanelLayout(cog, spec.heading, spec.lines, spec.accent, history=spec.history)
+    _within_limits(view)
+    assert view.content_length() <= 3800
+    assert _text(view).count("· down for") + _more_count(view) == 100
+
+
+def test_a_mass_outage_alert_and_filter_fit() -> None:
+    cog = _cog(LONG_KIT)
+    rows = [dict(_incident(f"s{i}"), error=LONG_ERROR) for i in range(100)]
+    for view in _alerts(cog, {"open": rows}):
+        _within_limits(view)
+    _within_limits(StatusLayout(cog, _mass_outage(), states=("DOWN",)))
+    _within_limits(StatusLayout(cog, _mass_outage(), group_name="Stremio"))
+
+
+def test_a_details_button_is_left_off_when_its_id_would_not_fit() -> None:
+    cog = _cog(FULL_KIT)
+    long_id = "x" * 90
+    spec = _specs(cog, _data([_svc(long_id, "DOWN"), _svc("rd", "DOWN")]))["outages"]
+    view = PanelLayout(cog, spec.heading, spec.lines, spec.accent, history=spec.history)
+    assert _detail_ids(view) == ["uptime_host:rd"]
+    assert f"**{long_id.title()}**" in _text(view)
+    (alert,) = _alerts(cog, {"open": [_incident(long_id)]})
+    assert _detail_ids(alert) == []
 
 
 def test_the_group_view_has_one_line_per_service_and_no_board_header() -> None:
@@ -461,3 +514,115 @@ def test_the_bot_sends_no_webhook_payloads() -> None:
     pattern = re.compile(r"discord\.Webhook|SyncWebhook|/webhooks/|webhook", re.I)
     offenders = [str(p.relative_to(ROOT)) for p in shipped if pattern.search(p.read_text())]
     assert not offenders, offenders
+
+
+# --- details, startup and settings ----------------------------------------
+
+class _Deferred(_Response):
+    def __init__(self):
+        super().__init__()
+        self.done = False
+
+    def is_done(self):
+        return self.done
+
+    async def defer(self, **_kwargs):
+        self.done = True
+
+
+def _detail_interaction():
+    followups = []
+
+    async def send(**kwargs):
+        followups.append(kwargs)
+
+    interaction = SimpleNamespace(
+        guild_id=None, response=_Deferred(), followup=SimpleNamespace(send=send)
+    )
+    return interaction, followups
+
+
+def _open(cog, service_id, status):
+    async def no_detail(_service_id):
+        return None
+
+    async def status_data():
+        return status
+
+    cast(Any, cog).fetch_service_detail = no_detail
+    cast(Any, cog)._status_data = status_data
+    interaction, followups = _detail_interaction()
+    asyncio.run(cog.open_host_detail(cast(Any, interaction), service_id))
+    (sent,) = followups
+    return _text(sent["view"])
+
+
+def test_a_details_button_for_a_vanished_service_says_so() -> None:
+    body = _open(_cog(FULL_KIT), "gone", _data([_svc("ok", "UP")]))
+    assert "Couldn’t find that service." in body
+    assert "status feed" not in body
+
+
+def test_a_details_button_with_no_feed_says_the_feed_is_down() -> None:
+    assert "Can’t reach the status feed" in _open(_cog(FULL_KIT), "gone", None)
+
+
+def test_a_details_button_answers_when_the_tracker_is_not_loaded() -> None:
+    interaction = _interaction()
+    interaction.client = SimpleNamespace(get_cog=lambda _name: None)
+    asyncio.run(HostDetailsButton("tio", "Details").callback(cast(Any, interaction)))
+    (sent,) = interaction.response.sent
+    assert sent["ephemeral"] is True
+    assert "Something went wrong." in _text(sent["view"])
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        aiohttp.ClientConnectionError("reset"),
+        asyncio.TimeoutError(),
+        discord.ClientException("no application id"),
+    ],
+)
+def test_emoji_loading_never_stops_startup(error) -> None:
+    import bot as bot_module
+
+    async def fail():
+        raise error
+
+    fake = SimpleNamespace(fetch_application_emojis=fail, emoji_kit=EmojiKit())
+    asyncio.run(bot_module.DiscordUptimeTrackerBot.load_app_emoji(cast(Any, fake)))
+    assert fake.emoji_kit.ids == {}
+
+
+def test_clearing_a_setting_reports_the_real_default() -> None:
+    cog = _cog(FULL_KIT)
+    from i18n import translator_for
+    _ = translator_for(None)
+    assert cog._default_setting_text("status_emoji", _) == "<:up:1000>"
+    assert cog._default_setting_text("locale", _) == "follows the server"
+    assert cog._default_setting_text("status_page_url", _) == "status.example"
+
+
+def test_tracker_set_with_no_value_names_the_effective_default() -> None:
+    cog = _cog(FULL_KIT)
+    cleared = []
+
+    async def set_guild_setting(guild_id, field, value):
+        cleared.append((guild_id, field, value))
+
+    async def get_guild_settings(_key):
+        return {}
+
+    cast(Any, cog).bot.db = SimpleNamespace(
+        set_guild_setting=set_guild_setting, get_guild_settings=get_guild_settings
+    )
+    interaction = _interaction()
+    interaction.guild_id = 1
+    interaction.guild = object()
+    field = app_commands.Choice(name="Status emoji", value="status_emoji")
+    asyncio.run(UptimeCog.set_setting.callback(cog, cast(Any, interaction), field, None))
+    assert cleared == [("1", "status_emoji", None)]
+    assert "Status emoji is back to the default: <:up:1000>" in _text(
+        interaction.response.sent[0]["view"]
+    )

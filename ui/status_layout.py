@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 import discord
 from discord import ui
@@ -13,12 +13,15 @@ from ui.host_layout import (  # noqa: F401  re-exported for callers and tests
 from ui.kit import (
     BOARD_THUMBNAIL,
     BRAND_THUMBNAIL,
+    BREAK,
+    MAX_DETAIL_SECTIONS,
     DOWN_RED,
     PERIWINKLE,
     UP_GREEN,
     DetailRow,
     credit_line,
     details_button,
+    details_fit,
     head,
     incidents_url,
     kit_for,
@@ -90,14 +93,49 @@ def _more_line(dropped: int, translate: Translator) -> str:
     ).format(count=dropped)
 
 
-def _chunked(translate: Translator, max_chunks: int = MAX_BODY_CHUNKS):
-    def chunk(lines: list[str]) -> list[str]:
-        chunks, dropped = _body_chunks(lines, max_chunks)
-        if dropped:
-            chunks[-1] += "\n" + _more_line(dropped, translate)
-        return chunks
+# Display characters kept free under MAX_CHARS, so a measured fit is not exact.
+TEXT_MARGIN = 200
+TEXT_BUDGET = MAX_CHARS - TEXT_MARGIN
 
-    return chunk
+Build = Callable[[list[int]], list[ui.Item[Any]]]
+
+
+def _chunk_all(lines: list[str]) -> list[str]:
+    return _body_chunks(lines, max_chunks=len(lines) or 1)[0]
+
+
+def _rows(
+    rows: list[Any], keep: int, translate: Translator, max_sections: int = MAX_DETAIL_SECTIONS
+) -> list[ui.Item[Any]]:
+    """The first `keep` rows, and a line counting the rest."""
+    items = render_rows(rows[:keep], translate, max_sections=max_sections, chunk=_chunk_all)
+    dropped = sum(1 for row in rows[keep:] if row is not BREAK)
+    if dropped:
+        items.append(ui.TextDisplay(_more_line(dropped, translate)))
+    return items
+
+
+def _fitted(
+    build: Build, sizes: list[int], stages: list[tuple[int, int]], accent: int
+) -> ui.Container:
+    """Build with every row, then with fewer until the text is under budget.
+
+    Measured rather than estimated: emoji ids, names and errors vary too much in
+    length for a fixed row count to hold. `stages` lists (body, floor) in the
+    order rows are given up.
+    """
+    keep = list(sizes)
+    while True:
+        container = ui.Container(*build(keep), accent_colour=accent)
+        over = container.content_length() - TEXT_BUDGET
+        if over <= 0:
+            return container
+        for body, floor in stages:
+            if keep[body] > floor:
+                keep[body] = max(floor, keep[body] - max(1, over // 400))
+                break
+        else:
+            return container
 
 
 class GroupSelect(ui.Select["StatusLayout"]):
@@ -166,21 +204,24 @@ class StatusLayout(ui.LayoutView):
         groups = cog.group_services(data)
 
         if group_name is not None:
-            state, children = self._group(group_name, groups.get(group_name, []))
+            state, body, sizes, stages = self._group(group_name, groups.get(group_name, []))
         elif states:
-            state, children = self._filtered(states)
+            state, body, sizes, stages = self._filtered(states)
         else:
-            state, children = self._board(groups)
+            state, body, sizes, stages = self._board(groups)
 
-        children.append(ui.Separator())
-        if groups:
-            children.append(ui.ActionRow(GroupSelect(cog, data, group_name, self._)))
-        children.append(ui.ActionRow(*link_buttons(page_url, self._)))
-        if group_name is None and not states:
-            # Credit only. A board sits in a channel permanently, so anything
-            # that does not change does not belong on it; the links live in /about.
-            children.append(ui.TextDisplay(credit_line(cog.bot.version, self._)))
-        self.add_item(ui.Container(*children, accent_colour=state_accent(state)))
+        def build(keep: list[int]) -> list[ui.Item[Any]]:
+            children = [*body(keep), ui.Separator()]
+            if groups:
+                children.append(ui.ActionRow(GroupSelect(cog, data, group_name, self._)))
+            children.append(ui.ActionRow(*link_buttons(page_url, self._)))
+            if group_name is None and not states:
+                # Credit only. A board sits in a channel permanently, so anything
+                # that does not change does not belong on it; the links live in /about.
+                children.append(ui.TextDisplay(credit_line(cog.bot.version, self._)))
+            return children
+
+        self.add_item(_fitted(build, sizes, stages, state_accent(state)))
 
     def _checked(self) -> str:
         _ = self._
@@ -197,7 +238,7 @@ class StatusLayout(ui.LayoutView):
         stale = self.cog.staleness_line(self.data, self._)
         return f"{text}\n{stale}" if stale else text
 
-    def _board(self, groups: dict[str, list[Any]]) -> tuple[str, list[ui.Item[Any]]]:
+    def _board(self, groups: dict[str, list[Any]]) -> tuple[Any, ...]:
         cog, _ = self.cog, self._
         state, headline = cog.status_headline(cog.visible_services(self.data), self.data, _)
         thumbnail = None
@@ -210,26 +251,11 @@ class StatusLayout(ui.LayoutView):
         sub = " · ".join(
             [cog.tracker_name(self.data), *cog.board_counts(self.data, _), self._checked()]
         )
-        children: list[ui.Item[Any]] = [
-            head(self._with_staleness(f"## {headline}\n-# {sub}"), thumbnail)
-        ]
-
+        heading = self._with_staleness(f"## {headline}\n-# {sub}")
         problems = cog.problem_rows(self.data, self.healthy, _)
-        if problems:
-            children.append(ui.Separator())
-            children.extend(
-                render_rows(
-                    problems, _, max_sections=BOARD_DETAIL_SECTIONS, chunk=_chunked(_, 1)
-                )
-            )
         # The operator wrote it because a state cannot say it.
         bulletin = cog.bulletin(self.data)
-        if bulletin:
-            children.append(ui.Separator())
-            children.append(
-                ui.TextDisplay(_truncate(cog.board_bulletin_text(bulletin, _), BULLETIN_CHARS))
-            )
-
+        note = _truncate(cog.board_bulletin_text(bulletin, _), BULLETIN_CHARS) if bulletin else ""
         lines = [
             cog.group_summary_line(
                 cog.display_group(name, _),
@@ -240,14 +266,25 @@ class StatusLayout(ui.LayoutView):
             )
             for name, items in groups.items()
         ]
-        children.append(ui.Separator())
-        budget = MAX_BODY_CHUNKS - (1 if len(problems) > BOARD_DETAIL_SECTIONS else 0)
-        children.extend(ui.TextDisplay(c) for c in _chunked(_, budget)(lines))
-        return state, children
+
+        def body(keep: list[int]) -> list[ui.Item[Any]]:
+            children: list[ui.Item[Any]] = [head(heading, thumbnail)]
+            if problems:
+                children.append(ui.Separator())
+                children.extend(_rows(problems, keep[0], _, BOARD_DETAIL_SECTIONS))
+            if note:
+                children.extend([ui.Separator(), ui.TextDisplay(note)])
+            children.append(ui.Separator())
+            children.extend(_rows(lines, keep[1], _))
+            return children
+
+        sections = min(len(problems), BOARD_DETAIL_SECTIONS)
+        # Problems past the sections go first, then group lines, then sections.
+        return state, body, [len(problems), len(lines)], [(0, sections), (1, 0), (0, 0)]
 
     def _group(
         self, group_name: str, items: list[dict[str, Any]]
-    ) -> tuple[str, list[ui.Item[Any]]]:
+    ) -> tuple[Any, ...]:
         cog, _ = self.cog, self._
         up = sum(1 for item in items if status_api.service_state(item) == "UP")
         state = cog.published_group_state(self.data, group_name) or (
@@ -258,14 +295,17 @@ class StatusLayout(ui.LayoutView):
         ).format(up=up, total=len(items)) + f" · {self._checked()}"
         has_auth = any(item.get("requiresAuth") for item in items)
         lines = cog._detail_lines(items, has_auth, self.healthy, self.page_url, _)
-        children: list[ui.Item[Any]] = [
-            ui.TextDisplay(self._with_staleness(title)),
-            ui.Separator(),
-            *(ui.TextDisplay(c) for c in _chunked(_)(lines)),
-        ]
-        return state, children
+        return state, *self._listing(title, lines)
 
-    def _filtered(self, states: tuple[str, ...]) -> tuple[str, list[ui.Item[Any]]]:
+    def _listing(self, title: str, lines: list[str]) -> tuple[Any, ...]:
+        heading = self._with_staleness(title)
+
+        def body(keep: list[int]) -> list[ui.Item[Any]]:
+            return [ui.TextDisplay(heading), ui.Separator(), *_rows(lines, keep[0], self._)]
+
+        return body, [len(lines)], [(0, 0)]
+
+    def _filtered(self, states: tuple[str, ...]) -> tuple[Any, ...]:
         cog, _ = self.cog, self._
         wanted = {state.upper() for state in states}
         matched = [
@@ -284,11 +324,7 @@ class StatusLayout(ui.LayoutView):
         )
         title = f"## {cog.tracker_name(self.data)}\n-# {filtered} · {self._checked()}"
         worst = "DOWN" if "DOWN" in wanted and matched else ("DEGRADED" if matched else "UP")
-        return worst, [
-            ui.TextDisplay(self._with_staleness(title)),
-            ui.Separator(),
-            *(ui.TextDisplay(c) for c in _chunked(_)(lines)),
-        ]
+        return worst, *self._listing(title, lines)
 
 
 class PanelLayout(ui.LayoutView):
@@ -315,17 +351,23 @@ class PanelLayout(ui.LayoutView):
         self._ = _ = translate or translator_for(None)
         del healthy
         page_url = page_url or cog.bot.config.STATUS_PAGE_URL
-        children: list[ui.Item[Any]] = [ui.TextDisplay(heading), ui.Separator()]
-        children.extend(render_rows(lines, _, chunk=_chunked(_)))
-        children.append(ui.Separator())
-        if history:
-            # TRANSLATORS: Link button label, opens the full list of past outages.
-            buttons = [ui.Button(label=_("All incidents"), url=incidents_url(page_url))]
-        else:
-            buttons = link_buttons(page_url, _)
-        children.append(ui.ActionRow(*buttons))
-        children.append(ui.TextDisplay(credit_line(cog.bot.version, _)))
-        self.add_item(ui.Container(*children, accent_colour=accent))
+
+        def build(keep: list[int]) -> list[ui.Item[Any]]:
+            if history:
+                # TRANSLATORS: Link button label, opens the full list of past outages.
+                buttons = [ui.Button(label=_("All incidents"), url=incidents_url(page_url))]
+            else:
+                buttons = link_buttons(page_url, _)
+            return [
+                ui.TextDisplay(heading),
+                ui.Separator(),
+                *_rows(lines, keep[0], _),
+                ui.Separator(),
+                ui.ActionRow(*buttons),
+                ui.TextDisplay(credit_line(cog.bot.version, _)),
+            ]
+
+        self.add_item(_fitted(build, [len(lines)], [(0, 0)], accent))
 
 
 class AlertLayout(ui.LayoutView):
@@ -356,10 +398,6 @@ class AlertLayout(ui.LayoutView):
         notes = [row for row in lines if isinstance(row, str) and row]
 
         thumbnail = state_thumbnail(kit_for(cog.bot), "DOWN" if opened else "UP")
-        children: list[ui.Item[Any]] = [head(heading, thumbnail)]
-        if len(incidents) > 1:
-            children.append(ui.Separator())
-            children.extend(render_rows(list(incidents), _, chunk=_chunked(_, 2)))
 
         footer: list[str] = []
         if opened:
@@ -380,23 +418,28 @@ class AlertLayout(ui.LayoutView):
                     # translated.
                     _("Live status in the [pinned panels]({url}).").format(url=live_url)
                 )
-        children.append(ui.Separator())
-        if footer:
-            children.append(ui.TextDisplay("-# " + " ".join(footer)))
-        for note in notes:
-            children.append(
-                ui.TextDisplay(f"{cog.get_state_emoji('UP', healthy)} {note}")
-            )
+        single = incidents[0].service_id if opened and len(incidents) == 1 else ""
+        up_mark = cog.get_state_emoji("UP", healthy)
 
-        buttons: list[ui.Item[Any]] = []
-        if opened and len(incidents) == 1 and incidents[0].service_id:
-            buttons.append(details_button(incidents[0].service_id, _))
-        buttons.extend(link_buttons(page_url, _, alerts=False))
-        children.append(ui.ActionRow(*buttons))
-        children.append(ui.TextDisplay(credit_line(cog.bot.version, _)))
-        self.add_item(
-            ui.Container(*children, accent_colour=DOWN_RED if opened else UP_GREEN)
-        )
+        def build(keep: list[int]) -> list[ui.Item[Any]]:
+            children: list[ui.Item[Any]] = [head(heading, thumbnail)]
+            if len(incidents) > 1:
+                children.append(ui.Separator())
+                children.extend(_rows(list(incidents), keep[0], _))
+            children.append(ui.Separator())
+            if footer:
+                children.append(ui.TextDisplay("-# " + " ".join(footer)))
+            children.extend(ui.TextDisplay(f"{up_mark} {note}") for note in notes)
+            buttons: list[ui.Item[Any]] = []
+            if details_fit(single):
+                buttons.append(details_button(single, _))
+            buttons.extend(link_buttons(page_url, _, alerts=False))
+            children.append(ui.ActionRow(*buttons))
+            children.append(ui.TextDisplay(credit_line(cog.bot.version, _)))
+            return children
+
+        accent = DOWN_RED if opened else UP_GREEN
+        self.add_item(_fitted(build, [len(incidents)], [(0, 0)], accent))
 
 
 class AboutLayout(ui.LayoutView):
@@ -478,13 +521,17 @@ class IncidentHistoryLayout(ui.LayoutView):
         self._ = _ = translate or translator_for(None)
         del healthy
         page_url = page_url or cog.bot.config.STATUS_PAGE_URL
-        children: list[ui.Item[Any]] = [
-            # TRANSLATORS: Heading above a list of past outages.
-            ui.TextDisplay("## " + _("Recent incidents") + (f"\n-# {note}" if note else "")),
-            ui.Separator(),
-            *render_rows(lines, _, chunk=_chunked(_)),
-            ui.Separator(),
-            ui.ActionRow(ui.Button(label=_("All incidents"), url=incidents_url(page_url))),
-        ]
-        self.add_item(ui.Container(*children, accent_colour=PERIWINKLE))
+        # TRANSLATORS: Heading above a list of past outages.
+        heading = "## " + _("Recent incidents") + (f"\n-# {note}" if note else "")
+
+        def build(keep: list[int]) -> list[ui.Item[Any]]:
+            return [
+                ui.TextDisplay(heading),
+                ui.Separator(),
+                *_rows(lines, keep[0], _),
+                ui.Separator(),
+                ui.ActionRow(ui.Button(label=_("All incidents"), url=incidents_url(page_url))),
+            ]
+
+        self.add_item(_fitted(build, [len(lines)], [(0, 0)], PERIWINKLE))
 

@@ -36,6 +36,7 @@ from ui.kit import (
     DetailRow,
     HostDetailsButton,
     NoticeLayout,
+    default_settings,
     duration_text,
     kit_for,
     percent_value,
@@ -1436,22 +1437,44 @@ class UptimeCog(commands.Cog):
         else:
             await interaction.response.send_message(view=view, ephemeral=True)
 
+    async def settings_or_default(self, guild_id: int | str | None) -> dict[str, Any]:
+        """The guild's render settings, or defaults when they cannot be read.
+
+        For replies that must reach the member even when the database fails.
+        """
+        try:
+            return await self.guild_render_settings(guild_id)
+        except Exception:  # pylint: disable=broad-exception-caught
+            log.exception("Failed to load guild settings for a reply; using defaults")
+            return default_settings()
+
     async def open_host_detail(
         self, interaction: discord.Interaction, service_id: str
     ) -> None:
         """One service's detail view, privately, for a Details button."""
         await interaction.response.defer(ephemeral=True, thinking=True)
-        settings = await self.guild_render_settings(interaction.guild_id)
+        settings = await self.settings_or_default(interaction.guild_id)
+        _ = settings["translate"]
         detail = await self.fetch_service_detail(service_id)
         if detail is None:
             data = await self._status_data()
-            detail = self.find_service(data, service_id) if data else None
+            if not data:
+                await self._reply(interaction, self.feed_error_notice(settings))
+                return
+            detail = self.find_service(data, service_id)
         if detail is None:
             log.warning(
                 "A Details button named a service the status page did not return: %s",
                 service_id,
             )
-            await self._reply(interaction, self.feed_error_notice(settings))
+            notice = self.notice(
+                # TRANSLATORS: Reply when a Details button names a service that no longer exists.
+                _("Couldn’t find that service."),
+                settings,
+                warn=True,
+                detail=_("It may have left the status page."),
+            )
+            await self._reply(interaction, notice)
             return
         await interaction.followup.send(
             view=HostLayout(self, detail, **settings), ephemeral=True
@@ -1461,11 +1484,7 @@ class UptimeCog(commands.Cog):
         self, interaction: discord.Interaction, error: app_commands.AppCommandError
     ) -> None:
         """A real answer when a check stops a command, rather than Discord's timeout."""
-        try:
-            settings = await self.guild_render_settings(interaction.guild_id)
-        except Exception:  # pylint: disable=broad-exception-caught
-            log.exception("Failed to load guild settings for an error reply; using defaults")
-            settings = {"healthy": None, "page_url": None, "translate": translator_for(None)}
+        settings = await self.settings_or_default(interaction.guild_id)
         _ = settings["translate"]
         if isinstance(error, app_commands.CommandOnCooldown):
             seconds = max(1, round(error.retry_after))
@@ -1810,7 +1829,7 @@ class UptimeCog(commands.Cog):
         if value is None or not value.strip():
             await self.bot.db.set_guild_setting(guild_id, field.value, None)
             self.invalidate_guild_settings(guild_id)
-            default = getattr(self.bot.config, _SETTING_DEFAULTS[field.value])
+            default = self._default_setting_text(field.value, _)
             # TRANSLATORS: Reply after clearing a setting. {setting} is one of the setting
             # labels.
             text = _("{setting} is back to the default: {value}").format(

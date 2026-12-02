@@ -3,6 +3,7 @@ import logging
 import sys
 from typing import Protocol, Sequence
 
+import aiohttp
 import discord
 from discord.ext import commands
 
@@ -174,7 +175,12 @@ class DiscordUptimeTrackerBot(commands.Bot):
 
         try:
             emojis = await self.fetch_application_emojis()
-        except discord.HTTPException as exc:
+        except (
+            discord.HTTPException,
+            discord.ClientException,
+            aiohttp.ClientError,
+            asyncio.TimeoutError,
+        ) as exc:
             log.warning(
                 "Could not list the application emoji, so unicode is drawn instead: %s", exc
             )
