@@ -41,7 +41,6 @@ ACCENT = PERIWINKLE
 MAX_CHARS = 4000
 SELECT_OPTION_LIMIT = 25
 BOARD_DETAIL_SECTIONS = 5
-BULLETIN_CHARS = 500
 
 
 # Redirects rather than the destinations, so reissuing a link is one change
@@ -255,7 +254,7 @@ class StatusLayout(ui.LayoutView):
         problems = cog.problem_rows(self.data, self.healthy, _)
         # The operator wrote it because a state cannot say it.
         bulletin = cog.bulletin(self.data)
-        note = _truncate(cog.board_bulletin_text(bulletin, _), BULLETIN_CHARS) if bulletin else ""
+        note = cog.board_bulletin_text(bulletin, _) if bulletin else ""
         lines = [
             cog.group_summary_line(
                 cog.display_group(name, _),

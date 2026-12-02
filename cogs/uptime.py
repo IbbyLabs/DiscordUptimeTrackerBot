@@ -154,6 +154,10 @@ TRACKER_CHANNEL_TYPES = (
 
 AlertChange = dict[str, str | int | float]
 
+# How much of an operator's note the board shows, and of the services line under it.
+BULLETIN_BOARD_CHARS = 500
+BULLETIN_AFFECTS_CHARS = 300
+
 def is_bot_owner():
     def predicate(interaction: discord.Interaction) -> bool:
         config = getattr(interaction.client, "config", None)
@@ -466,26 +470,9 @@ class UptimeCog(commands.Cog):
         lines = [head, message]
 
         small = []
-        affected = bulletin.get("affectedServices")
-        names = [
-            str(item.get("name") or item.get("id") or "").strip()
-            for item in affected if isinstance(item, dict)
-        ] if isinstance(affected, list) else []
-        names = [name for name in names if name]
-        if names:
-            shown = ", ".join(names[:5])
-            extra = len(names) - 5
-            if extra > 0:
-                # TRANSLATORS: Line under an announcement. {names} is a comma-separated list of
-                # service names.
-                small.append(_.ngettext(
-                    "Affects {names} and {n} more",
-                    "Affects {names} and {n} more",
-                    extra,
-                ).format(names=shown, n=extra))
-            else:
-                # TRANSLATORS: Line under an announcement listing the services it concerns.
-                small.append(_("Affects {names}").format(names=shown))
+        affects = self.affects_text(bulletin, _)
+        if affects:
+            small.append(affects)
 
         updated = str(bulletin.get("updatedAt") or "")
         if updated:
@@ -496,10 +483,42 @@ class UptimeCog(commands.Cog):
             lines.append("-# " + text[:1].upper() + text[1:])
         return lines
 
-    def board_bulletin_text(
+    def affects_text(
         self, bulletin: dict[str, Any], translate: "Translator | None" = None
     ) -> str:
-        """The announcement as the board shows it: a note from the operator."""
+        """The services an announcement concerns, or "" when it names none."""
+        _ = translate or translator_for(None)
+        affected = bulletin.get("affectedServices")
+        names = [
+            str(item.get("name") or item.get("id") or "").strip()
+            for item in affected if isinstance(item, dict)
+        ] if isinstance(affected, list) else []
+        names = [name for name in names if name]
+        if not names:
+            return ""
+        shown = ", ".join(names[:5])
+        extra = len(names) - 5
+        if extra > 0:
+            # TRANSLATORS: Line under an announcement. {names} is a comma-separated list of
+            # service names.
+            return _.ngettext(
+                "Affects {names} and {n} more",
+                "Affects {names} and {n} more",
+                extra,
+            ).format(names=shown, n=extra)
+        # TRANSLATORS: Line under an announcement listing the services it concerns.
+        return _("Affects {names}").format(names=shown)
+
+    def board_bulletin_text(
+        self,
+        bulletin: dict[str, Any],
+        translate: "Translator | None" = None,
+        limit: int = BULLETIN_BOARD_CHARS,
+    ) -> str:
+        """The announcement as the board shows it: a note from the operator.
+
+        The note is cut to `limit`; the services line after it is kept.
+        """
         _ = translate or translator_for(None)
         # TRANSLATORS: Label on an operator's announcement. {brand} is a company name.
         head = f"{BULLETIN_MARK} **" + _("From {brand}").format(brand="IbbyLabs") + "**"
@@ -508,7 +527,15 @@ class UptimeCog(commands.Cog):
             head += f" · {_discord_relative(updated)}"
         title = str(bulletin.get("title") or "").strip()
         message = str(bulletin.get("message") or "").strip()
-        return "\n".join(part for part in (head, f"**{title}**" if title else "", message) if part)
+        note = "\n".join(part for part in (head, f"**{title}**" if title else "", message) if part)
+        if len(note) > limit:
+            note = note[: limit - 1] + "…"
+        affects = self.affects_text(bulletin, _)
+        if affects:
+            if len(affects) > BULLETIN_AFFECTS_CHARS:
+                affects = affects[: BULLETIN_AFFECTS_CHARS - 1] + "…"
+            note += f"\n-# {affects}"
+        return note
 
     def known_issues(self, data: StatusData) -> list[StatusData]:
         """Services deliberately taken offline, with the reason given.

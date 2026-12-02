@@ -100,3 +100,49 @@ def test_a_board_with_no_bulletin_is_unchanged() -> None:
         getattr(c, "content", "") or "" for c in StatusLayout(_cog(), data).walk_children()
     )
     assert "📢" not in body
+
+
+def _board_body(data, translate=None):
+    kwargs = {"translate": translate} if translate else {}
+    return "\n".join(
+        getattr(c, "content", "") or ""
+        for c in StatusLayout(_cog(), data, **kwargs).walk_children()
+    )
+
+
+def test_the_board_note_names_the_services_it_affects() -> None:
+    data = json.load(open(FIXTURES / "status.json"))
+    data["bulletin"] = _bulletin()
+    body = _board_body(data)
+    assert "Torbox have withdrawn usenet. The row stays for history.\n-# Affects Torbox Usenet" in body
+
+
+def test_a_long_note_is_cut_but_its_services_line_stays() -> None:
+    data = json.load(open(FIXTURES / "status.json"))
+    names = [{"id": f"s{i}", "name": f"Service {i}"} for i in range(8)]
+    data["bulletin"] = _bulletin(message="x" * 2000, affectedServices=names)
+    body = _board_body(data)
+    assert "…\n-# Affects Service 0, Service 1, Service 2, Service 3, Service 4 and 3 more" in body
+
+
+def test_the_services_line_is_translated() -> None:
+    from i18n import translator_for
+
+    data = json.load(open(FIXTURES / "status.json"))
+    data["bulletin"] = _bulletin()
+    assert "-# Betrifft Torbox Usenet" in _board_body(data, translator_for("de"))
+
+
+def test_a_full_note_and_a_mass_outage_still_fit() -> None:
+    data = json.load(open(FIXTURES / "status.json"))
+    for service in data["services"][:100]:
+        service["displayState"] = "DOWN"
+        service["downSince"] = "2026-12-02T06:00:00Z"
+        service["last"] = {**service["last"], "state": "DOWN", "error": "e" * 100}
+    names = [{"id": f"s{i}", "name": "N" * 100} for i in range(9)]
+    data["bulletin"] = _bulletin(title="T" * 200, message="x" * 2000, affectedServices=names)
+    view = StatusLayout(_cog(), data)
+    assert view.content_length() <= 3800
+    assert len(tuple(view.walk_children())) <= 40
+    view.to_components()
+    assert "-# Affects " in _board_body(data)
