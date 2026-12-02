@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.0...v0.13.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **i18n:** keep the percent sign out of the 30-day uptime string ([484524e](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/484524ee0aed1af90ba998ccee1188b774118972))
+
 ## [0.13.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.12.3...v0.13.0) (2026-12-02)
 
 
