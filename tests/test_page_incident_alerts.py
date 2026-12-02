@@ -139,7 +139,7 @@ def test_the_kind_survives_translation() -> None:
     )
     kinds = [kind for kind, _heading, _lines in built]
     assert kinds == ["open"]
-    assert "<Outage started>" in built[0][1], "the heading went untranslated"
+    assert "<Api is down>" in built[0][1], "the heading went untranslated"
 
 
 def test_a_plural_message_asks_the_translator_for_the_plural() -> None:
@@ -150,4 +150,4 @@ def test_a_plural_message_asks_the_translator_for_the_plural() -> None:
         _Shouty(),
     )
     # The count is filled after the translator chooses the form.
-    assert "<2 services are not responding.>" in built[0][1]
+    assert "<2 services are down>" in built[0][1]

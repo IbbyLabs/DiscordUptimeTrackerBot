@@ -166,9 +166,11 @@ def test_a_plural_form_may_not_invent_a_placeholder(tmp_path) -> None:
 
 # The bot loads messages.mo and the two guards above read messages.po, so a
 # catalogue edited and not recompiled passes them while serving the old wording.
+# An untranslated entry stays out of the .mo, so gettext falls back to English.
 def test_the_compiled_catalogue_matches_the_po_it_came_from() -> None:
     for locale in catalogues():
-        assert compiled_entries(locale) == catalogue_entries(locale), (
+        translated = {k: v for k, v in catalogue_entries(locale).items() if v}
+        assert compiled_entries(locale) == translated, (
             f"{locale}: messages.mo does not match messages.po, so the bot "
             f"serves something the checks above never saw. Recompile it."
         )

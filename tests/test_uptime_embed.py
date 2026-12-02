@@ -64,7 +64,7 @@ def test_create_status_embed_builds_summary_fields() -> None:
     assert body.count("Status Tracker") == 1
     assert "Welcome to" not in body
     assert "Stremio" in body
-    assert "1/2" in body
+    assert "1 of 2 up" in body
     # Both Components V2 ceilings, on the message a server sees every refresh.
     assert view.content_length() <= 4000
     assert len(tuple(view.walk_children())) <= 40

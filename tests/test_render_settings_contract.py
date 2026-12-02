@@ -14,8 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from cogs.uptime import UptimeCog
+from ui.kit import NoticeLayout
 from ui.status_layout import (
     AboutLayout,
+    AlertLayout,
     HostLayout,
     IncidentHistoryLayout,
     PanelLayout,
@@ -23,7 +25,15 @@ from ui.status_layout import (
 )
 
 # The classes `**settings` is spread into.
-CONSUMERS = (StatusLayout, HostLayout, AboutLayout, PanelLayout, IncidentHistoryLayout)
+CONSUMERS = (
+    StatusLayout,
+    HostLayout,
+    AboutLayout,
+    PanelLayout,
+    IncidentHistoryLayout,
+    AlertLayout,
+    NoticeLayout,
+)
 
 
 def _keys_returned_by_guild_render_settings() -> set[str]:

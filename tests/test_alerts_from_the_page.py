@@ -57,6 +57,9 @@ def _cog(db, rows, recorder, visible=None):
     return cog
 
 
+ALL_CLEAR = "Every service is responding again."
+
+
 def _headings(rec):
     return [h.splitlines()[0] for _kind, h, _lines in rec.sent]
 
@@ -87,9 +90,9 @@ def test_a_new_incident_after_that_is_announced_once() -> None:
             await cog.process_status_alerts(cast(Any, {}))      # silent intake
             rows.append(_row("b", name="Web"))
             await cog.process_status_alerts(cast(Any, {}))
-            assert _headings(rec) == ["## 🔴 Outage started"]
+            assert _headings(rec) == ["## Web is down"]
             await cog.process_status_alerts(cast(Any, {}))      # nothing new
-            assert _headings(rec) == ["## 🔴 Outage started"]
+            assert _headings(rec) == ["## Web is down"]
         finally:
             os.unlink(path)
     asyncio.run(run())
@@ -108,11 +111,13 @@ def test_the_all_clear_waits_for_the_last_open_incident() -> None:
 
             rows[1] = _row("b", closed="2026-08-21T23:00:00Z", name="Web")
             await cog.process_status_alerts(cast(Any, {}))
-            assert _headings(rec)[-1] == "## 🟢 Back up", "claimed all clear while a was open"
+            assert _headings(rec)[-1] == "## Web is back"
+            assert ALL_CLEAR not in rec.sent[-1][2], "claimed all clear while a was open"
 
             rows[0] = _row("a", closed="2026-08-21T23:10:00Z")
             await cog.process_status_alerts(cast(Any, {}))
-            assert _headings(rec)[-1] == "## 🟢 All clear"
+            assert _headings(rec)[-1] == "## Api is back"
+            assert ALL_CLEAR in rec.sent[-1][2]
         finally:
             os.unlink(path)
     asyncio.run(run())
@@ -172,7 +177,7 @@ def test_a_suppressed_service_never_reaches_the_channel() -> None:
 
             rows.append(_row("b", name="Real"))
             await cog.process_status_alerts(cast(Any, {}))
-            assert _headings(rec) == ["## 🔴 Outage started"], "the real one should still fire"
+            assert _headings(rec) == ["## Real is down"], "the real one should still fire"
         finally:
             os.unlink(path)
     asyncio.run(run())

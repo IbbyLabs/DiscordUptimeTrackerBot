@@ -32,7 +32,10 @@ def _text(view):
 
 
 def _urls(view):
-    return [str(getattr(c, "url", "")) for c in view.walk_children() if getattr(c, "url", None)]
+    """Button links and markdown links in the text, which both reach a reader."""
+    import re
+    buttons = [str(getattr(c, "url", "")) for c in view.walk_children() if getattr(c, "url", None)]
+    return buttons + re.findall(r"\]\((https?://[^)\s]+)\)", _text(view))
 
 
 def test_about_carries_every_contact_route_and_the_source() -> None:
@@ -71,7 +74,7 @@ def test_the_board_footer_credits_ibbylabs_and_names_the_build() -> None:
     from ui.status_layout import StatusLayout
     data = json.load(open(FIXTURES / "status.json"))
     body = _text(StatusLayout(_cog(version="7.8.9"), data))
-    assert "Developed by IbbyLabs • v7.8.9" in body
+    assert "Developed by IbbyLabs · v7.8.9" in body
 
 
 # The board sits in a channel permanently, so it carries the credit and nothing

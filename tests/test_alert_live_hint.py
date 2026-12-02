@@ -15,7 +15,8 @@ os.environ.setdefault("STATUS_API_URL", "http://localhost/api")
 
 from cogs.uptime import UptimeCog
 from tracker_db import TrackerDatabase
-from ui.status_layout import PanelLayout
+from ui.kit import DetailRow
+from ui.status_layout import AlertLayout, PanelLayout
 
 
 def _cog(db=None):
@@ -28,6 +29,7 @@ def _cog(db=None):
             STATUS_EMOJI="🟣",
             BRAND_NAME="Uptime Tracker",
             BRAND_NAME_OVERRIDE=None,
+            REFRESH_MINUTES=2.0,
         ),
     )
     return cog
@@ -54,7 +56,7 @@ def test_an_alert_links_to_the_pinned_panel() -> None:
             url = await cog.panel_jump_url("g1", "outages")
             assert url == "https://discord.com/channels/g1/c2/m3"
 
-            text = _text(PanelLayout(cog, "## Outage started", ["x"], 0xD90429, live_url=url))
+            text = _text(AlertLayout(cog, "open", "## Api is down", [DetailRow("x", "api")], live_url=url))
             assert "Live status" in text
             assert url in text
         finally:
@@ -68,7 +70,7 @@ def test_no_panel_means_no_line_rather_than_a_dead_link() -> None:
         try:
             cog = _cog(db)
             assert await cog.panel_jump_url("g1", "outages") is None
-            text = _text(PanelLayout(cog, "## Outage started", ["x"], 0xD90429, live_url=None))
+            text = _text(AlertLayout(cog, "open", "## Api is down", [DetailRow("x", "api")], live_url=None))
             assert "Live status" not in text
             assert "Developed by IbbyLabs" in text, "the footer went with it"
         finally:

@@ -43,7 +43,10 @@ class Config:
         self.INCIDENTS_API_URL: str = self.STATUS_API_URL.replace(
             "/v1/status", "/v1/incidents"
         )
-        self.STATUS_EMOJI: str = os.getenv("STATUS_EMOJI", "🟣")
+        # The healthy emoji when the kit's app emoji is missing. Only a value
+        # someone set outranks the app emoji, so the override is kept apart.
+        self.STATUS_EMOJI: str = os.getenv("STATUS_EMOJI") or "🟣"
+        self.STATUS_EMOJI_OVERRIDE: str | None = (os.getenv("STATUS_EMOJI") or "").strip() or None
         # Two separate questions: what to call the board when nothing else names
         # it, and whether the operator has asked for a particular name. Only the
         # second outranks the status API, so an install that sets nothing shows

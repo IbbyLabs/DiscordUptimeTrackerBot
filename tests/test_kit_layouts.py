@@ -1,0 +1,397 @@
+"""The kit layouts: structure, accents, app emoji and the Components V2 limits."""
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import discord
+from discord import app_commands, ui
+
+from cogs.uptime import UptimeCog
+from incidents import build_page_incident_messages
+from panels import build_panel_specs
+from ui.kit import (
+    APP_EMOJI_NAMES,
+    DOWN_RED,
+    PERIWINKLE,
+    UP_GREEN,
+    WARN_AMBER,
+    EmojiKit,
+    HostDetailsButton,
+)
+from ui.status_layout import AboutLayout, AlertLayout, HostLayout, PanelLayout, StatusLayout
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).parent / "fixtures"
+FULL_KIT = EmojiKit({name: 1000 + i for i, name in enumerate(APP_EMOJI_NAMES)})
+
+
+def _cog(kit: EmojiKit | None = None, override: str | None = None) -> UptimeCog:
+    cog = UptimeCog.__new__(UptimeCog)
+    cast(Any, cog).bot = SimpleNamespace(
+        version="0.13.0",
+        emoji_kit=kit or EmojiKit(),
+        config=SimpleNamespace(
+            STATUS_PAGE_URL="https://status.example",
+            STATUS_EMOJI="🟣",
+            STATUS_EMOJI_OVERRIDE=override,
+            BRAND_NAME="Uptime Tracker",
+            BRAND_NAME_OVERRIDE=None,
+            REFRESH_MINUTES=2.0,
+            LOCALE="",
+        ),
+        get_guild=lambda _id: None,
+    )
+    cast(Any, cog)._settings_cache = {}
+    return cog
+
+
+def _svc(sid, state, group="Streams", **extra):
+    return {
+        "id": sid, "name": sid.title(), "group": group, "url": f"https://{sid}.test/",
+        "hideFromStatusPage": False, "displayState": state, "unstable": False,
+        "downSince": "2026-12-02T06:00:00Z" if state == "DOWN" else None,
+        "last": {"state": state, "latency": 120, "status": 502 if state == "DOWN" else 200},
+        "uptimeWindows": {"h1": 99.0, "h24": 99.5, "d7": 99.9, "d30": 99.94},
+        **extra,
+    }
+
+
+def _data(services, **extra):
+    summary = {
+        "up": sum(1 for s in services if s["displayState"] == "UP"),
+        "down": sum(1 for s in services if s["displayState"] == "DOWN"),
+        "degraded": sum(1 for s in services if s["displayState"] == "DEGRADED"),
+    }
+    return {"source": {"name": "Uptime Tracker"}, "summary": summary,
+            "generatedAt": "2026-12-02T07:00:00Z", "services": services, **extra}
+
+
+def _container(view) -> ui.Container:
+    containers = [c for c in view.children if isinstance(c, ui.Container)]
+    assert len(containers) == 1
+    return containers[0]
+
+
+def _text(view) -> str:
+    return "\n".join(
+        c.content for c in view.walk_children() if isinstance(c, ui.TextDisplay)
+    )
+
+
+def _detail_ids(view) -> list[str]:
+    return [
+        c.custom_id for c in view.walk_children()
+        if str(getattr(c, "custom_id", None) or "").startswith("uptime_host:")
+    ]
+
+
+def _links(view) -> dict[str, str]:
+    return {c.label: c.url for c in view.walk_children() if isinstance(c, ui.Button) and c.url}
+
+
+def _within_limits(view) -> None:
+    assert len(tuple(view.walk_children())) <= 40
+    assert view.content_length() <= 4000
+    view.to_components()
+
+
+# --- emoji ---------------------------------------------------------------
+
+def test_the_kit_keeps_only_its_own_names() -> None:
+    emojis = [SimpleNamespace(name="up", id=1), SimpleNamespace(name="party", id=2)]
+    kit = EmojiKit.from_emojis(emojis)
+    assert kit.ids == {"up": 1}
+    assert kit.inline("up") == "<:up:1>"
+    assert kit.url("up") == "https://cdn.discordapp.com/emojis/1.png"
+    assert "down" in kit.missing() and "up" not in kit.missing()
+
+
+def test_app_emoji_is_the_default_for_every_state() -> None:
+    cog = _cog(FULL_KIT)
+    assert cog.get_state_emoji("UP") == "<:up:1000>"
+    assert cog.get_state_emoji("DOWN") == "<:down:1001>"
+    assert cog.get_state_emoji("RECOVERING") == cog.get_state_emoji("DEGRADED") == "<:warn:1002>"
+    assert cog.get_state_emoji("MAINTENANCE") == "<:maint:1003>"
+
+
+def test_a_chosen_healthy_emoji_still_beats_the_app_emoji() -> None:
+    cog = _cog(FULL_KIT)
+    assert cog.get_state_emoji("UP", "🔵") == "🔵"
+    assert cog.get_state_emoji("UP", "123") == "<:emoji:123>"
+    assert cog.get_state_emoji("DOWN", "🔵") == "<:down:1001>"
+
+
+def test_a_missing_app_emoji_falls_back_to_the_old_unicode() -> None:
+    cog = _cog()
+    assert cog.get_state_emoji("UP") == "🟣"
+    assert cog.get_state_emoji("DOWN") == "🔴"
+    assert cog.get_state_emoji("DEGRADED") == "🟡"
+    assert cog.get_state_emoji("MAINTENANCE") == "🛠️"
+
+
+def test_the_guild_setting_wins_then_the_instance_then_nothing() -> None:
+    async def run():
+        cog = _cog(override="🟢")
+        rows = {"1": {"status_emoji": "🔵"}, "2": {}}
+
+        async def get_guild_settings(key):
+            return rows[key]
+
+        cast(Any, cog).bot.db = SimpleNamespace(get_guild_settings=get_guild_settings)
+        assert await cog.guild_status_emoji("1") == "🔵"
+        assert await cog.guild_status_emoji("2") == "🟢"
+        cast(Any, cog).bot.config.STATUS_EMOJI_OVERRIDE = None
+        cog._settings_cache.clear()
+        assert await cog.guild_status_emoji("2") is None
+    asyncio.run(run())
+
+
+# --- board ---------------------------------------------------------------
+
+def test_an_all_up_board_is_periwinkle_with_the_uptime_thumbnail() -> None:
+    view = StatusLayout(_cog(FULL_KIT), _data([_svc("a", "UP"), _svc("b", "UP", "Debrid")]))
+    container = _container(view)
+    assert container.accent_colour == PERIWINKLE
+    head = container.children[0]
+    assert isinstance(head, ui.Section) and isinstance(head.accessory, ui.Thumbnail)
+    assert head.accessory.media.url.endswith(f"/{FULL_KIT.ids['thumb_uptime']}.png")
+    assert "## All systems operational" in head.children[0].content
+    assert "2 services" in head.children[0].content
+    assert _detail_ids(view) == []
+    assert list(_links(view)) == ["Status page", "Get alerts"]
+    assert "<:up:1000> **Streams** · 1 of 1 up" in _text(view)
+    assert container.children[-1].content == "-# Developed by IbbyLabs · v0.13.0"
+    _within_limits(view)
+
+
+def test_an_outage_board_is_red_and_puts_each_broken_service_first() -> None:
+    services = [_svc("rd", "DOWN", "Debrid"), _svc("tio", "DEGRADED"), _svc("ok", "UP")]
+    view = StatusLayout(_cog(FULL_KIT), _data(services))
+    container = _container(view)
+    assert container.accent_colour == DOWN_RED
+    assert "## Rd is down" in _text(view)
+    assert _detail_ids(view) == ["uptime_host:rd", "uptime_host:tio"]
+    body = _text(view)
+    assert body.index("**Rd** · down for") < body.index("**Tio** · slow") < body.index("**Streams** ·")
+
+
+def test_a_degraded_board_is_amber() -> None:
+    view = StatusLayout(_cog(), _data([_svc("tio", "DEGRADED"), _svc("ok", "UP")]))
+    assert _container(view).accent_colour == WARN_AMBER
+
+
+def test_without_app_emoji_the_headline_carries_the_state_instead() -> None:
+    view = StatusLayout(_cog(), _data([_svc("a", "UP")]))
+    head = _container(view).children[0]
+    assert isinstance(head, ui.TextDisplay)
+    assert head.content.startswith("## 🟣 All systems operational")
+
+
+def test_a_large_outage_stays_inside_both_limits_and_names_everyone() -> None:
+    services = [_svc(f"svc{i}", "DOWN", f"Group {i % 25}") for i in range(40)]
+    services += [_svc(f"ok{i}", "UP", f"Group {i % 25}") for i in range(80)]
+    view = StatusLayout(_cog(FULL_KIT), _data(services))
+    _within_limits(view)
+    assert len(_detail_ids(view)) == 5
+    assert "more not shown here" in _text(view)
+
+
+def test_the_group_view_has_one_line_per_service_and_no_board_header() -> None:
+    data = _data([_svc("a", "UP"), _svc("b", "UP")])
+    view = StatusLayout(_cog(FULL_KIT), data, group_name="Streams")
+    body = _text(view)
+    assert body.startswith("## Streams\n-# 2 of 2 up")
+    assert "**[A](https://a.test/)** · 120 ms\n-# 99.94% over 30 days" in body
+    assert "Developed by" not in body and "Uptime Tracker" not in body
+    _within_limits(view)
+
+
+# --- host ----------------------------------------------------------------
+
+def test_the_host_view_follows_the_state_and_keeps_its_window_buttons() -> None:
+    view = HostLayout(_cog(FULL_KIT), _svc("tio", "DOWN"))
+    container = _container(view)
+    assert container.accent_colour == DOWN_RED
+    head = container.children[0]
+    assert isinstance(head, ui.Section)
+    assert head.children[0].content.startswith("## Tio is down\n-# Streams · since <t:")
+    assert "HTTP 502" in head.children[0].content
+    labels = [c.label for c in container.walk_children() if isinstance(c, ui.Button)]
+    assert labels == ["7 days", "30 days", "Recent checks", "Get alerts"]
+    pressed = [c.label for c in container.walk_children() if isinstance(c, ui.Button) and c.disabled]
+    assert pressed == ["30 days"]
+    assert "30d **99.94%**" in _text(view)
+    _within_limits(view)
+
+
+# --- panels and alerts ---------------------------------------------------
+
+def _specs(cog, data, incidents=()):
+    return {s.key: s for s in build_panel_specs(cog, data, list(incidents), healthy=None)}
+
+
+def test_the_outages_panel_gives_each_outage_a_details_button() -> None:
+    cog = _cog(FULL_KIT)
+    spec = _specs(cog, _data([_svc("rd", "DOWN"), _svc("ok", "UP")]))["outages"]
+    view = PanelLayout(cog, spec.heading, spec.lines, spec.accent, history=spec.history)
+    assert spec.accent == DOWN_RED
+    assert spec.heading.startswith("## Active outages\n-# 1 down · checked <t:")
+    assert _detail_ids(view) == ["uptime_host:rd"]
+    assert list(_links(view)) == ["Status page", "Get alerts"]
+    _within_limits(view)
+
+
+def test_the_clear_outages_panel_is_green_and_says_so() -> None:
+    spec = _specs(_cog(FULL_KIT), _data([_svc("ok", "UP")]))["outages"]
+    assert spec.accent == UP_GREEN
+    assert spec.lines == ["<:up:1000> Everything is responding."]
+
+
+def test_the_history_panel_links_to_every_incident() -> None:
+    cog = _cog(FULL_KIT)
+    spec = _specs(cog, _data([_svc("ok", "UP")]))["history"]
+    view = PanelLayout(cog, spec.heading, spec.lines, spec.accent, history=spec.history)
+    assert _links(view) == {"All incidents": "https://status.example/incidents"}
+    assert spec.heading == "## Incident history\n-# Major outages"
+
+
+def _incident(rid, closed=None):
+    return {"id": rid, "service_id": rid, "name": rid.title(), "group": "Streams", "state": "DOWN",
+            "opened_at": "2026-12-02T06:00:00Z", "closed_at": closed, "error": "HTTP 502",
+            "events": []}
+
+
+def _alerts(cog, plan):
+    plan = {"open": [], "close": [], "silent": [], "all_clear": False, **plan}
+    return [
+        AlertLayout(cog, kind, heading, lines, live_url="https://discord.com/channels/1/2/3")
+        for kind, heading, lines in build_page_incident_messages(plan, None, cog.incident_markers())
+    ]
+
+
+def test_an_outage_alert_names_the_service_and_offers_details() -> None:
+    (view,) = _alerts(_cog(FULL_KIT), {"open": [_incident("tio")]})
+    container = _container(view)
+    assert container.accent_colour == DOWN_RED
+    assert isinstance(container.children[0], ui.Section)
+    assert "## Tio is down\n-# Streams · since <t:" in _text(view)
+    assert "We check every 2 minutes" in _text(view)
+    assert _detail_ids(view) == ["uptime_host:tio"]
+    assert list(_links(view)) == ["Status page"]
+    _within_limits(view)
+
+
+def test_several_outages_at_once_get_a_section_each() -> None:
+    (view,) = _alerts(_cog(FULL_KIT), {"open": [_incident("a"), _incident("b")]})
+    assert "## 2 services are down" in _text(view)
+    assert _detail_ids(view) == ["uptime_host:a", "uptime_host:b"]
+
+
+def test_a_recovery_says_how_long_and_what_with() -> None:
+    (view,) = _alerts(
+        _cog(FULL_KIT), {"close": [_incident("tio", "2026-12-02T06:35:00Z")], "all_clear": True}
+    )
+    assert _container(view).accent_colour == UP_GREEN
+    body = _text(view)
+    assert "## Tio is back\n-# Streams · down for 35 min, <t:" in body
+    assert ":t> · was HTTP 502" in body
+    assert "<:up:1000> Every service is responding again." in body
+    assert _detail_ids(view) == [] and list(_links(view)) == ["Status page"]
+
+
+# --- about and replies ---------------------------------------------------
+
+def test_about_shows_the_brand_mark_and_the_four_routes() -> None:
+    view = AboutLayout(_cog(FULL_KIT))
+    head = _container(view).children[0]
+    assert isinstance(head, ui.Section)
+    assert head.accessory.media.url.endswith(f"/{FULL_KIT.ids['thumb_ibbylabs']}.png")
+    assert list(_links(view)) == ["Status page", "Discord", "DM", "Ko-fi"]
+
+
+def test_a_feed_error_is_an_amber_notice_with_the_status_page() -> None:
+    cog = _cog(FULL_KIT)
+    from i18n import translator_for
+    view = cog.feed_error_notice(
+        {"translate": translator_for(None), "healthy": None, "page_url": "https://guild.example"}
+    )
+    assert _container(view).accent_colour == WARN_AMBER
+    assert _text(view).startswith("<:warn:1002> **Can’t reach the status feed right now.**")
+    assert _links(view) == {"Status page": "https://guild.example"}
+
+
+class _Response:
+    def __init__(self):
+        self.sent = []
+
+    def is_done(self):
+        return False
+
+    async def send_message(self, **kwargs):
+        self.sent.append(kwargs)
+
+
+def _interaction():
+    return SimpleNamespace(
+        guild_id=None, response=_Response(),
+        command=SimpleNamespace(qualified_name="tracker setup"),
+    )
+
+
+def test_a_failed_permission_check_gets_a_real_answer() -> None:
+    cog = _cog(FULL_KIT)
+    interaction = _interaction()
+    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), app_commands.CheckFailure()))
+    (sent,) = interaction.response.sent
+    assert sent["ephemeral"] is True
+    body = _text(sent["view"])
+    assert "You need Manage Server to do that." in body
+    assert "`/tracker setup`" in body
+
+
+def test_a_cooldown_says_when_to_try_again() -> None:
+    cog = _cog(FULL_KIT)
+    interaction = _interaction()
+    cooldown = app_commands.CommandOnCooldown(app_commands.Cooldown(1, 10.0), 7.2)
+    asyncio.run(cog.cog_app_command_error(cast(Any, interaction), cooldown))
+    assert "Try again in 7 s." in _text(interaction.response.sent[0]["view"])
+
+
+def test_a_details_button_survives_a_restart() -> None:
+    button = HostDetailsButton("torrentio", "Details")
+    match = re.fullmatch(HostDetailsButton.__discord_ui_compiled_template__, button.custom_id)
+    assert match and match["service_id"] == "torrentio"
+    rebuilt = asyncio.run(
+        HostDetailsButton.from_custom_id(cast(Any, None), button.item, match)
+    )
+    assert rebuilt.service_id == "torrentio" and rebuilt.item.label == "Details"
+
+
+def test_the_live_fixture_renders_every_surface_inside_the_limits() -> None:
+    cog = _cog(FULL_KIT)
+    data = json.load(open(FIXTURES / "status.json"))
+    _within_limits(StatusLayout(cog, data))
+    for name in cog.group_services(data):
+        _within_limits(StatusLayout(cog, data, group_name=name))
+    for spec in build_panel_specs(cog, data, []):
+        _within_limits(PanelLayout(cog, spec.heading, spec.lines, spec.accent, history=spec.history))
+
+
+# --- webhooks ------------------------------------------------------------
+
+# Subscriber webhooks and their verification payloads belong to the status
+# Worker, whose subscribers parse them. The bot sends none, so nothing in this
+# redesign can change one; a webhook send appearing here is a deliberate change.
+def test_the_bot_sends_no_webhook_payloads() -> None:
+    shipped = [
+        p for p in ROOT.rglob("*.py")
+        if not {"tests", "scripts", ".venv"} & set(p.relative_to(ROOT).parts)
+    ]
+    assert shipped
+    pattern = re.compile(r"discord\.Webhook|SyncWebhook|/webhooks/|webhook", re.I)
+    offenders = [str(p.relative_to(ROOT)) for p in shipped if pattern.search(p.read_text())]
+    assert not offenders, offenders

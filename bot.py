@@ -9,6 +9,7 @@ from discord.ext import commands
 from config import Config
 from i18n import AppCommandTranslator
 from tracker_db import TrackerDatabase
+from ui.kit import EmojiKit
 
 logging.basicConfig(
     level=logging.INFO,
@@ -105,6 +106,7 @@ class DiscordUptimeTrackerBot(commands.Bot):
         )
         self.config = config
         self.db: TrackerDatabase | None = None
+        self.emoji_kit = EmojiKit()
         self.start_time = discord.utils.utcnow()
         # release-please maintains version.txt for the simple release type, and
         # the image label is cut from the same tag, so a board and a container
@@ -167,9 +169,29 @@ class DiscordUptimeTrackerBot(commands.Bot):
         except discord.DiscordException as exc:
             log.error("Failed to update presence: %s", exc)
 
+    async def load_app_emoji(self) -> None:
+        """Resolve the kit's application emoji by name. Missing ones fall back to unicode."""
+
+        try:
+            emojis = await self.fetch_application_emojis()
+        except discord.HTTPException as exc:
+            log.warning(
+                "Could not list the application emoji, so unicode is drawn instead: %s", exc
+            )
+            return
+        self.emoji_kit = EmojiKit.from_emojis(emojis)
+        missing = self.emoji_kit.missing()
+        log.info(
+            "Loaded %d application emoji; %d missing: %s",
+            len(self.emoji_kit.ids),
+            len(missing),
+            ", ".join(missing) or "none",
+        )
+
     async def setup_hook(self) -> None:
         self.db = TrackerDatabase(self.config.DATABASE_PATH)
         await self.db.init()
+        await self.load_app_emoji()
         await self.load_extension("cogs.uptime")
         await self.tree.set_translator(AppCommandTranslator())
         await sync_app_commands(self.tree, self.config.GUILD_ID)

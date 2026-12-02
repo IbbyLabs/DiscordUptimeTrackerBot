@@ -10,8 +10,14 @@ from datetime import datetime
 from typing import Any
 
 from i18n import Translator, translator_for
+from ui.kit import DetailRow, duration_text, is_status_code, plain_cause, seconds_between
 
 AlertChange = dict[str, Any]
+
+# Unicode markers for ongoing and finished incidents; callers pass app emoji.
+DEFAULT_MARKERS = {"open": "🔴", "close": "🟢"}
+# A recovery shorter than this shows clock times only; a longer one shows dates.
+SHORT_SPAN_SECONDS = 12 * 60 * 60
 
 
 # Services whose transitions are not announced. Both forms are listed because a
@@ -113,10 +119,16 @@ def format_page_incidents(
     rows: list[dict[str, Any]],
     limit: int = 10,
     translate: Translator | None = None,
+    markers: dict[str, str] | None = None,
 ) -> list[str]:
-    """One line per incident, ongoing ones first and newest within that."""
+    """Two lines per incident, ongoing ones first and newest within that.
+
+    The duration leads and the cause reads as a sentence. `markers` maps "open"
+    and "close" to the emoji drawn beside ongoing and finished incidents.
+    """
 
     _ = translate or translator_for(None)
+    marks = {**DEFAULT_MARKERS, **(markers or {})}
     if not rows:
         return [_("No incidents recorded yet.")]
 
@@ -124,61 +136,66 @@ def format_page_incidents(
     closed = [r for r in rows if r["closed_at"]]
     lines: list[str] = []
     for row in (ongoing + closed)[:limit]:
-        marker = "🔴" if not row["closed_at"] else "🟢"
-        where = f" ({row['group']})" if row["group"] else ""
-        when = _iso_stamp(row["opened_at"])
-        if row.get("opened_at_is_floor"):
-            when = _("about {when}").format(when=when)
-        if row["closed_at"]:
-            when = _("{start} to {end}").format(start=when, end=_iso_stamp(row["closed_at"]))
-        else:
-            when = _("{when}, ongoing").format(when=when)
         name = row["name"] or _("Unknown service")
-        line = f"{marker} **{name}**{where}\n-# {when}"
-        chain = _event_chain(row)
-        if chain:
-            line += f"\n-# {chain}"
-        lines.append(line)
-    # The panel shows the most recent few of one request's worth, so it can
-    # state neither a window nor a total. The page holds the full history.
-    total = len(ongoing) + len(closed)
-    if total > limit:
-        lines.append("-# " + _(
-            "The {limit} most recent major outages. Full history on the status page."
-        ).format(limit=limit))
-    else:
-        lines.append("-# " + _("Major outages. Full history on the status page."))
+        seconds = seconds_between(row["opened_at"], row["closed_at"])
+        span = duration_text(seconds, _) if seconds is not None else ""
+        started = _iso_stamp(row["opened_at"])
+        if row.get("opened_at_is_floor"):
+            # TRANSLATORS: An approximate start time. The record began mid-outage.
+            started = _("about {when}").format(when=started)
+        if row["closed_at"]:
+            marker = marks["close"]
+            # TRANSLATORS: A finished outage's length: "down 1 h 35 min".
+            head = _("down {duration}").format(duration=span) if span else ""
+            # TRANSLATORS: A time range. {start} and {end} render as dates and times.
+            when = _("{start} to {end}").format(start=started, end=_iso_stamp(row["closed_at"]))
+        else:
+            marker = marks["open"]
+            # TRANSLATORS: An outage still going: "down 35 min, ongoing".
+            head = _("down {duration}, ongoing").format(duration=span) if span else ""
+            when = _("since {when}").format(when=started)
+        detail = [part for part in (row["group"], when, _cause(row, _)) if part]
+        title = f"{marker} **{name}**" + (f" · {head}" if head else "")
+        lines.append(f"{title}\n-# " + " · ".join(detail))
     return lines
 
 
-def _event_chain(row: dict[str, Any]) -> str:
-    """How the incident went, not just when it started.
+def incident_history_note(
+    rows: list[dict[str, Any]], limit: int = 10, translate: Translator | None = None
+) -> str:
+    """The small print under the history heading.
 
-    An outage that degrades before it fails opens earlier than it goes down,
-    and the chain is the only place that difference is visible.
+    The panel shows the most recent few of one request's worth, so it can state
+    neither a window nor a total.
     """
 
-    events = row.get("events") or []
-    parts: list[str] = []
-    for event in events:
-        state = event.get("state") or "?"
-        duration = event.get("duration")
-        piece = f"{state} {duration}" if duration and duration != "0s" else state
-        if event.get("error"):
-            piece += f" ({event['error']})"
-        parts.append(piece)
-    if not parts:
-        return row.get("error") or ""
-    return " → ".join(parts)
+    _ = translate or translator_for(None)
+    if len(rows) > limit:
+        # TRANSLATORS: Under the incident history heading. {limit} is a number.
+        return _("The {limit} most recent major outages").format(limit=limit)
+    # TRANSLATORS: Under the incident history heading.
+    return _("Major outages")
 
 
-def _iso_stamp(value: str) -> str:
+def _cause(row: dict[str, Any], translate: Translator) -> str:
+    """Why it went down, from the incident or the first event that says."""
+
+    error = row.get("error") or next(
+        (event.get("error") for event in row.get("events") or [] if event.get("error")),
+        "",
+    )
+    return plain_cause(error, translate)
+
+
+def _iso_stamp(value: str, clock_only: bool = False) -> str:
     """An ISO timestamp as Discord's own, so it reads in the reader's zone."""
 
     try:
         moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except (ValueError, AttributeError):
         return str(value)
+    if clock_only:
+        return f"<t:{int(moment.timestamp())}:t>"
     return f"<t:{int(moment.timestamp())}:f>"
 
 
@@ -280,71 +297,95 @@ def plan_page_incident_alerts(
 
 
 def build_page_incident_messages(
-    plan: dict[str, Any], translate: Translator | None = None
-) -> list[tuple[str, str, list[str]]]:
-    """The announcements for one cycle, as kind, heading and body lines.
+    plan: dict[str, Any],
+    translate: Translator | None = None,
+    markers: dict[str, str] | None = None,
+) -> list[tuple[str, str, list[Any]]]:
+    """The announcements for one cycle, as kind, heading and body rows.
 
     The kind travels with the message because the heading is translated, and a
     caller that recovered it by matching English would pick the wrong colour in
-    every other language.
+    every other language. Each incident is a `DetailRow`; a plain string is a
+    note for the foot of the message.
     """
 
     _ = translate or translator_for(None)
-    messages: list[tuple[str, str, list[str]]] = []
+    marks = {**DEFAULT_MARKERS, **(markers or {})}
+    messages: list[tuple[str, str, list[Any]]] = []
 
     opened = plan["open"]
     if opened:
-        count = len(opened)
-        # One ngettext rather than a verb chosen in English: agreement is the
-        # translator's to make, and Polish needs three forms where English has two.
-        body = _.ngettext(
-            "{count} service is not responding.",
-            "{count} services are not responding.",
-            count,
-        ).format(count=count)
-        messages.append((
-            "open",
-            # TRANSLATORS: Alert heading. A service has just gone down.
-            f"## 🔴 {_('Outage started')}\n{body}",
-            [_incident_line(row, "🔴", _) for row in opened],
-        ))
+        if len(opened) == 1:
+            row = opened[0]
+            # TRANSLATORS: Alert headline. {name} is a service that has just gone down.
+            title = _("{name} is down").format(name=row["name"])
+            parts = [
+                row.get("group"),
+                _("since {when}").format(when=_iso_stamp(row["opened_at"])),
+                _cause(row, _),
+            ]
+            heading = f"## {title}\n-# " + " · ".join(p for p in parts if p)
+        else:
+            # One ngettext rather than a verb chosen in English: agreement is
+            # the translator's to make.
+            # TRANSLATORS: Alert headline when several services went down at once.
+            heading = "## " + _.ngettext(
+                "{count} service is down", "{count} services are down", len(opened)
+            ).format(count=len(opened))
+        messages.append(("open", heading, [_incident_row(row, marks["open"], _) for row in opened]))
 
     closed = plan["close"]
     if closed:
-        if plan["all_clear"]:
-            heading = (
-                # TRANSLATORS: Alert heading. Everything is working again.
-                f"## 🟢 {_('All clear')}\n{_('Every service is responding again.')}"
-            )
+        if len(closed) == 1:
+            row = closed[0]
+            # TRANSLATORS: Alert headline. {name} is a service answering again.
+            title = _("{name} is back").format(name=row["name"])
+            heading = f"## {title}\n-# " + " · ".join(_recovery_parts(row, _))
         else:
-            count = len(closed)
-            body = _.ngettext(
-                "{count} service is responding again.",
-                "{count} services are responding again.",
-                count,
-            ).format(count=count)
-            # TRANSLATORS: Alert heading meaning a service has recovered. Not a data backup.
-            heading = f"## 🟢 {_('Back up')}\n{body}"
-        messages.append(
-            ("close", heading, [_incident_line(row, "🟢", _) for row in closed])
-        )
+            # TRANSLATORS: Alert headline when several services recovered at once.
+            heading = "## " + _.ngettext(
+                "{count} service is back", "{count} services are back", len(closed)
+            ).format(count=len(closed))
+        rows: list[Any] = [_incident_row(row, marks["close"], _) for row in closed]
+        if plan["all_clear"]:
+            rows.append(_("Every service is responding again."))
+        messages.append(("close", heading, rows))
 
     return messages
 
 
-def _incident_line(
-    row: dict[str, Any], marker: str, translate: Translator | None = None
-) -> str:
-    _ = translate or translator_for(None)
-    where = f" ({row['group']})" if row.get("group") else ""
-    started = _iso_stamp(row["opened_at"])
-    if row.get("closed_at"):
-        # TRANSLATORS: A finished outage inside a list item: "Torbox — down from 14:02 to
-        # 14:31".
-        when = _("down from {start} to {end}").format(
-            start=started, end=_iso_stamp(row["closed_at"])
-        )
+def _recovery_parts(row: dict[str, Any], _: Translator) -> list[str]:
+    parts = [row.get("group") or ""]
+    seconds = seconds_between(row["opened_at"], row.get("closed_at"))
+    short = seconds is not None and seconds < SHORT_SPAN_SECONDS
+    span = _("{start} to {end}").format(
+        start=_iso_stamp(row["opened_at"], short), end=_iso_stamp(row["closed_at"], short)
+    )
+    if seconds is not None:
+        # TRANSLATORS: How long a recovered service was down, then when: "down for 35 min,
+        # 16:44 to 17:19".
+        parts.append(_("down for {duration}, {span}").format(
+            duration=duration_text(seconds, _), span=span
+        ))
     else:
-        # TRANSLATORS: An outage still going, inside a list item: "Torbox — since 14:02".
-        when = _("since {start}").format(start=started)
-    return f"{marker} **{row['name']}**{where}\n-# {when}"
+        parts.append(span)
+    cause = _cause(row, _)
+    if cause and is_status_code(row.get("error")):
+        # TRANSLATORS: What a recovered service had been failing with: "was HTTP 502".
+        parts.append(_("was {cause}").format(cause=cause))
+    elif cause:
+        parts.append(cause)
+    return [p for p in parts if p]
+
+
+def _incident_row(row: dict[str, Any], marker: str, _: Translator) -> DetailRow:
+    if row.get("closed_at"):
+        parts = _recovery_parts(row, _)
+    else:
+        parts = [
+            row.get("group") or "",
+            _("since {when}").format(when=_iso_stamp(row["opened_at"])),
+            _cause(row, _),
+        ]
+    text = f"{marker} **{row['name']}**\n-# " + " · ".join(p for p in parts if p)
+    return DetailRow(text, str(row.get("service_id") or ""))

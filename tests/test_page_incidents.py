@@ -86,8 +86,8 @@ def _with_events(events, error="timeout"):
     }]}
 
 
-# The chain is where a degrade-then-fail becomes visible; openedAt alone hides it.
-def test_the_chain_shows_a_degrade_before_the_failure() -> None:
+# The duration leads and the cause reads as a sentence, not an event chain.
+def test_the_duration_leads_and_the_cause_is_a_sentence() -> None:
     rows = normalise_page_incidents(_with_events([
         {"state": "DEGRADED", "startedAt": "2026-08-21T10:00:00Z",
          "duration": "7m 59s", "error": "High latency detected"},
@@ -96,9 +96,9 @@ def test_the_chain_shows_a_degrade_before_the_failure() -> None:
         {"state": "UP", "startedAt": "2026-08-21T11:00:00Z", "duration": "0s", "error": None},
     ]))
     line = format_page_incidents(rows)[0]
-    assert "DEGRADED 7m 59s (High latency detected)" in line
-    assert "→ DOWN 52m 0s (timeout)" in line
-    assert "→ UP" in line
+    assert line.startswith("🟢 **Api** · down 1 h\n")
+    assert "Didn’t answer in time" in line
+    assert "→" not in line
 
 
 # A zero duration is the end of the chain, not a fact worth printing.
@@ -119,8 +119,8 @@ def test_an_incident_with_neither_renders_without_a_chain_line() -> None:
     assert format_page_incidents(rows)[0].count("\n") == 1
 
 
-# The real payload, so the chain is checked against shapes the page emits.
-def test_the_live_payload_produces_chains() -> None:
+# The real payload, so durations are checked against shapes the page emits.
+def test_the_live_payload_gives_every_row_a_duration() -> None:
     rows = normalise_page_incidents(json.load(open(LIVE)))
     lines = format_page_incidents(rows, limit=10)
-    assert any("→" in line for line in lines), "no chain rendered from live data"
+    assert all(" · down " in line.splitlines()[0] for line in lines)

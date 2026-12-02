@@ -12,6 +12,7 @@ from pathlib import Path
 
 from incidents import (
     format_page_incidents,
+    incident_history_note,
     normalise_page_incidents,
 )
 
@@ -69,8 +70,7 @@ def test_the_note_says_how_many_the_cap_leaves_out() -> None:
         _row(f"s{n}", opened_min=-(n + 1) * 200, closed_min=-(n + 1) * 200 + 60)
         for n in range(14)
     ]
-    lines = format_page_incidents(rows)
-    assert lines[-1] == "-# The 10 most recent major outages. Full history on the status page."
+    assert incident_history_note(rows) == "The 10 most recent major outages"
 
 
 def test_the_note_claims_no_cap_when_there_is_none() -> None:
@@ -78,8 +78,7 @@ def test_the_note_claims_no_cap_when_there_is_none() -> None:
         _row(f"s{n}", opened_min=-(n + 1) * 200, closed_min=-(n + 1) * 200 + 60)
         for n in range(3)
     ]
-    lines = format_page_incidents(rows)
-    assert lines[-1] == "-# Major outages. Full history on the status page."
+    assert incident_history_note(rows) == "Major outages"
 
 
 def test_the_live_fixture_still_normalises() -> None:

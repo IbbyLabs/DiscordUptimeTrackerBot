@@ -56,17 +56,16 @@ def test_a_service_with_no_down_since_sorts_last_rather_than_crashing() -> None:
     assert [s["name"] for s in _cog().active_outages(cast(Any, data))] == ["Stamped", "NoStamp"]
 
 
-def test_the_line_names_the_service_its_group_and_when_it_broke() -> None:
+def test_the_line_names_the_service_its_group_and_how_long_it_has_been_down() -> None:
     line = _cog().outage_line(cast(Any, _svc("Api", "DOWN", down_since="2026-08-21T10:00:00Z")))
     assert "**Api**" in line and "Debrid Services" in line
-    # A Discord stamp rather than a fixed string, so it reads in the reader's zone.
-    assert "<t:" in line and ":R>" in line
+    assert "down for " in line and " h" in line
 
 
 def test_a_line_without_a_timestamp_still_renders() -> None:
     line = _cog().outage_line(cast(Any, _svc("Api", "DOWN")))
     assert "**Api**" in line
-    assert "<t:" not in line
+    assert "down for" not in line
 
 
 def _cog_with(brand_override=None, brand_name="Fallback Name"):
@@ -193,7 +192,7 @@ def test_a_service_that_is_up_under_a_hold_is_unstable() -> None:
 
 def test_the_headline_calls_a_down_service_down() -> None:
     services = [_flapping("Stremio App", state="DOWN", flapping=True)]
-    assert _cog().get_status_text(cast(Any, services), healthy="🟢") == "🔴 1 Service Down"
+    assert _cog().get_status_text(cast(Any, services), healthy="🟢") == "🔴 Stremio App is down"
 
 
 def test_a_down_service_is_listed_in_red() -> None:

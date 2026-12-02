@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DiscordUptimeTrackerBot 0.8.8\n"
 "Report-Msgid-Bugs-To: ibby@ibbylabs.dev\n"
-"POT-Creation-Date: 2026-08-24 13:02+0100\n"
+"POT-Creation-Date: 2026-12-02 07:40+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: machine draft, reviewed by a Polish speaker\n"
 "Language: pl\n"
@@ -18,161 +18,221 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: incidents.py:121
+#: incidents.py:133
 msgid "No incidents recorded yet."
 msgstr "Nie zarejestrowano jeszcze żadnych incydentów."
 
-#: incidents.py:131
+#. TRANSLATORS: Stands in for a service the status page gave no name for.
+#: incidents.py:139 ui/host_layout.py:201
+msgid "Unknown service"
+msgstr "Nieznana usługa"
+
+#. TRANSLATORS: An approximate start time. The record began mid-outage.
+#: incidents.py:145
 #, python-brace-format
 msgid "about {when}"
 msgstr "około {when}"
 
-#: incidents.py:133
+#. TRANSLATORS: A finished outage's length: "down 1 h 35 min".
+#: incidents.py:149
+#, python-brace-format
+msgid "down {duration}"
+msgstr ""
+
+#. TRANSLATORS: A time range. {start} and {end} render as dates and times.
+#: incidents.py:151 incidents.py:361
 #, python-brace-format
 msgid "{start} to {end}"
 msgstr "{start} do {end}"
 
-#: incidents.py:135
+#. TRANSLATORS: An outage still going: "down 35 min, ongoing".
+#: incidents.py:155
 #, python-brace-format
-msgid "{when}, ongoing"
-msgstr "{when}, trwa"
+msgid "down {duration}, ongoing"
+msgstr ""
 
-#: incidents.py:136 ui/status_layout.py:578
-msgid "Unknown service"
-msgstr "Nieznana usługa"
-
-#: incidents.py:147
+#. TRANSLATORS: Tail of an outage line: "Torbox (Debrid) since 14:02". Not a
+#. sentence
+#. on its own.
+#: incidents.py:156 incidents.py:324 incidents.py:387 ui/host_layout.py:252
 #, python-brace-format
-msgid "The {limit} most recent major outages. Full history on the status page."
-msgstr "{limit} ostatnich poważnych awarii. Pełna historia na stronie statusu."
+msgid "since {when}"
+msgstr "od {when}"
 
-#: incidents.py:150
-msgid "Major outages. Full history on the status page."
-msgstr "Poważne awarie. Pełna historia na stronie statusu."
-
-#: incidents.py:267
+#. TRANSLATORS: Under the incident history heading. {limit} is a number.
+#: incidents.py:175
 #, python-brace-format
-msgid "{count} service is not responding."
-msgid_plural "{count} services are not responding."
-msgstr[0] "{count} usługa nie odpowiada."
-msgstr[1] "{count} usługi nie odpowiadają."
-msgstr[2] "{count} usług nie odpowiada."
+msgid "The {limit} most recent major outages"
+msgstr ""
 
-#: incidents.py:274
-msgid "Outage started"
-msgstr "Rozpoczęła się awaria"
+#. TRANSLATORS: Under the incident history heading.
+#: incidents.py:177
+msgid "Major outages"
+msgstr ""
 
-#: incidents.py:283
-msgid "All clear"
-msgstr "Wszystko działa"
+#. TRANSLATORS: Alert headline. {name} is a service that has just gone down.
+#. TRANSLATORS: Headline. {name} is a service name.
+#: cogs/uptime.py:759 incidents.py:321 ui/host_layout.py:114
+#, python-brace-format
+msgid "{name} is down"
+msgstr ""
 
-#: incidents.py:283
+#. TRANSLATORS: Alert headline when several services went down at once.
+#: incidents.py:333
+#, python-brace-format
+msgid "{count} service is down"
+msgid_plural "{count} services are down"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Alert headline. {name} is a service answering again.
+#: incidents.py:342
+#, python-brace-format
+msgid "{name} is back"
+msgstr ""
+
+#. TRANSLATORS: Alert headline when several services recovered at once.
+#: incidents.py:347
+#, python-brace-format
+msgid "{count} service is back"
+msgid_plural "{count} services are back"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: incidents.py:351
 msgid "Every service is responding again."
 msgstr "Wszystkie usługi znów odpowiadają."
 
-#: incidents.py:288
+#. TRANSLATORS: How long a recovered service was down, then when: "down for 35
+#. min,
+#. 16:44 to 17:19".
+#: incidents.py:367
 #, python-brace-format
-msgid "{count} service is responding again."
-msgid_plural "{count} services are responding again."
-msgstr[0] "{count} usługa znów odpowiada."
-msgstr[1] "{count} usługi znów odpowiadają."
-msgstr[2] "{count} usług znów odpowiada."
+msgid "down for {duration}, {span}"
+msgstr ""
 
-#: incidents.py:293
-msgid "Back up"
-msgstr "Znów działa"
-
-#: incidents.py:310
+#. TRANSLATORS: What a recovered service had been failing with: "was HTTP 502".
+#: incidents.py:375
 #, python-brace-format
-msgid "down from {start} to {end}"
-msgstr "niedostępne od {start} do {end}"
+msgid "was {cause}"
+msgstr ""
 
-#: incidents.py:315
+#. TRANSLATORS: Small print. {when} renders as "3 minutes ago".
+#: panels.py:32 ui/status_layout.py:192
 #, python-brace-format
-msgid "since {start}"
-msgstr "od {start}"
+msgid "checked {when}"
+msgstr ""
 
-#: panels.py:29 ui/status_layout.py:122
+#. TRANSLATORS: Part of the small print under a heading: "1 down · 1
+#. recovering".
+#: panels.py:43
 #, python-brace-format
-msgid "{count} service not responding"
-msgid_plural "{count} services not responding"
-msgstr[0] "{count} usługa nie odpowiada"
-msgstr[1] "{count} usługi nie odpowiadają"
-msgstr[2] "{count} usług nie odpowiada"
+msgid "{count} down"
+msgstr ""
 
-#: panels.py:35 ui/status_layout.py:130
+#. TRANSLATORS: Part of that same small print. The service answered again and
+#. is being
+#. watched before it counts as up.
+#: panels.py:47
 #, python-brace-format
 msgid "{count} recovering"
 msgstr "{count} w trakcie przywracania"
 
-#: panels.py:37 panels.py:39
+#: panels.py:50
 msgid "Active outages"
 msgstr "Trwające awarie"
 
-#: panels.py:68
-msgid "Everything is responding."
-msgstr "Wszystkie usługi odpowiadają."
+#. TRANSLATORS: Small print under the Known issues heading. {brand} is a
+#. company name.
+#: panels.py:67
+#, python-brace-format
+msgid "1 note from {brand}"
+msgstr ""
 
-#: panels.py:79
+#. TRANSLATORS: Small print under the Known issues heading.
+#: panels.py:72
+#, python-brace-format
+msgid "{count} service in maintenance"
+msgid_plural "{count} services in maintenance"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: panels.py:77
 msgid "Known issues"
 msgstr "Znane problemy"
 
-#: panels.py:81
-#, python-brace-format
-msgid "{count} with a stated reason"
-msgstr "{count} z podanym powodem"
+#: panels.py:98
+msgid "Everything is responding."
+msgstr "Wszystkie usługi odpowiadają."
 
-#: panels.py:86
+#: panels.py:127
 msgid "Incident history"
 msgstr "Historia incydentów"
 
-#: cogs/uptime.py:63 cogs/uptime.py:1395
+#. TRANSLATORS: Setting label. The emoji shown beside a healthy service.
+#: cogs/uptime.py:81 cogs/uptime.py:1750
 msgid "Status emoji"
 msgstr "Emoji statusu"
 
-#: cogs/uptime.py:65 cogs/uptime.py:1396
+#. TRANSLATORS: Setting label. The web address of the status page this board
+#. reads.
+#: cogs/uptime.py:83 cogs/uptime.py:1751
 msgid "Status page URL"
 msgstr "Adres strony statusu"
 
-#: cogs/uptime.py:67 cogs/uptime.py:1397
+#. TRANSLATORS: Setting label. Which language this server's board is written
+#. in.
+#: cogs/uptime.py:85 cogs/uptime.py:1752
 msgid "Language"
 msgstr "Język"
 
-#: cogs/uptime.py:73
+#. TRANSLATORS: The group a service falls into when the status page names none.
+#: cogs/uptime.py:91
 msgid "Other"
 msgstr "Inne"
 
-#: cogs/uptime.py:86
+#: cogs/uptime.py:104
 msgid "That is not a valid URL. It needs to start with http:// or https://."
 msgstr "To nie jest prawidłowy adres URL. Musi zaczynać się od http:// lub https://.To nie jest prawidłowy adres URL. Musi zaczynać się od http:// lub https://."
 
-#: cogs/uptime.py:89
+#: cogs/uptime.py:107
 msgid "That URL is too long."
 msgstr "Ten adres URL jest za długi."
 
-#: cogs/uptime.py:93
+#: cogs/uptime.py:111
 msgid "That emoji is too long."
 msgstr "To emoji jest za długie."
 
-#: cogs/uptime.py:103
+#. TRANSLATORS: Error reply. {value} is the tag someone typed.
+#: cogs/uptime.py:121
 #, python-brace-format
 msgid "{value} is not a language this bot can render."
 msgstr "{value} to nie jest język, w którym ten bot potrafi pisać."
 
-#: cogs/uptime.py:108
+#. TRANSLATORS: Error reply. {field} is the name someone typed, not a
+#. translated word.
+#: cogs/uptime.py:126
 #, python-brace-format
 msgid "Unknown setting: {field}"
 msgstr "Nieznane ustawienie: {field}"
 
-#: cogs/uptime.py:174
+#: cogs/uptime.py:192
 msgid "Manage uptime tracker messages"
 msgstr "Zarządzaj wiadomościami monitora dostępności"
 
-#: cogs/uptime.py:398
+#. TRANSLATORS: Heading of an operator's announcement that carries no title of
+#. its own.
+#: cogs/uptime.py:452
 msgid "Notice"
 msgstr "Ogłoszenie"
 
-#: cogs/uptime.py:414
+#. TRANSLATORS: Line under an announcement. {names} is a comma-separated list
+#. of
+#. service names.
+#: cogs/uptime.py:469
 #, python-brace-format
 msgid "Affects {names} and {n} more"
 msgid_plural "Affects {names} and {n} more"
@@ -180,101 +240,216 @@ msgstr[0] "Dotyczy {names} i {n} więcej"
 msgstr[1] "Dotyczy {names} i {n} więcej"
 msgstr[2] "Dotyczy {names} i {n} więcej"
 
-#: cogs/uptime.py:420
+#. TRANSLATORS: Line under an announcement listing the services it concerns.
+#: cogs/uptime.py:475
 #, python-brace-format
 msgid "Affects {names}"
 msgstr "Dotyczy {names}"
 
-#: cogs/uptime.py:428
+#. TRANSLATORS: Small print under an announcement. {when} renders as "3 minutes
+#. ago".
+#: cogs/uptime.py:480
 #, python-brace-format
-msgid "Updated {when}"
-msgstr "Zaktualizowano {when}"
+msgid "updated {when}"
+msgstr ""
 
-#: cogs/uptime.py:450 cogs/uptime.py:513 cogs/uptime.py:816
+#. TRANSLATORS: Label on an operator's announcement. {brand} is a company name.
+#: cogs/uptime.py:492
+#, python-brace-format
+msgid "From {brand}"
+msgstr ""
+
+#. TRANSLATORS: Stands in for a service the status page gave no name for.
+#: cogs/uptime.py:518 cogs/uptime.py:584 cogs/uptime.py:624 cogs/uptime.py:759
+#: cogs/uptime.py:988
 msgid "Unknown Service"
 msgstr "Nieznana usługa"
 
-#: cogs/uptime.py:458
+#. TRANSLATORS: Stands in where the status page offered no explanation for
+#. planned
+#. work.
+#: cogs/uptime.py:526
 msgid "No reason given"
 msgstr "Nie podano powodu"
 
-#: cogs/uptime.py:464 cogs/uptime.py:517
+#. TRANSLATORS: Tail of a line naming a service: "SIMKL · in maintenance since
+#. 14:02".
+#: cogs/uptime.py:531
 #, python-brace-format
-msgid "since {when}"
-msgstr "od {when}"
+msgid "in maintenance since {when}"
+msgstr ""
 
-#: cogs/uptime.py:525
+#. TRANSLATORS: Tail of a line naming a service: "SIMKL · in maintenance".
+#: cogs/uptime.py:534
+msgid "in maintenance"
+msgstr ""
+
+#. TRANSLATORS: A service that answered again and is being watched before it
+#. counts as up.
+#: cogs/uptime.py:594
+msgid "answering again, held until stable"
+msgstr ""
+
+#. TRANSLATORS: How long a recovering service had been down.
+#: cogs/uptime.py:598
 #, python-brace-format
-msgid "down since {when}"
-msgstr "niedostępne od {when}"
+msgid "was down {duration}"
+msgstr ""
 
-#: cogs/uptime.py:533
-msgid "responding again, held until stable"
-msgstr "znów odpowiada, wstrzymane do czasu stabilizacji"
+#. TRANSLATORS: Tail of a line naming a service that is answering again.
+#: cogs/uptime.py:602
+msgid "recovering"
+msgstr ""
 
-#: cogs/uptime.py:614
-msgid "Services Down"
-msgstr "Usługi niedostępne"
-
-#: cogs/uptime.py:617 cogs/uptime.py:660
-msgid "Services Degraded"
-msgstr "Usługi działają z zakłóceniami"
-
-#: cogs/uptime.py:628 cogs/uptime.py:664
-msgid "All Systems Operational"
-msgstr "Wszystkie systemy działają"
-
-#: cogs/uptime.py:652
+#. TRANSLATORS: Tail of a line naming a service: "Torrentio · down for 35 min".
+#: cogs/uptime.py:607
 #, python-brace-format
-msgid "{n} Service Down"
-msgid_plural "{n} Services Down"
-msgstr[0] "{n} usługa niedostępna"
-msgstr[1] "{n} usługi niedostępne"
-msgstr[2] "{n} usług niedostępnych"
+msgid "down for {duration}"
+msgstr ""
 
-#: cogs/uptime.py:657
+#. TRANSLATORS: Tail of a line naming a service that is not answering.
+#: cogs/uptime.py:610
+msgid "down"
+msgstr ""
+
+#. TRANSLATORS: Why a service is down. {status} is an HTTP status code such as
+#. 503.
+#: cogs/uptime.py:613 ui/host_layout.py:255 ui/kit.py:217
 #, python-brace-format
-msgid "{n} Service Unstable"
-msgid_plural "{n} Services Unstable"
-msgstr[0] "{n} usługa niestabilna"
-msgstr[1] "{n} usługi niestabilne"
-msgstr[2] "{n} usług niestabilnych"
+msgid "HTTP {status}"
+msgstr ""
 
-#: cogs/uptime.py:663
-msgid "Under Maintenance"
-msgstr "Prace serwisowe"
+#. TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
+#: cogs/uptime.py:631
+#, python-brace-format
+msgid "slow for {duration}"
+msgstr ""
 
-#: cogs/uptime.py:727
+#. TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
+#: cogs/uptime.py:634
+msgid "slow"
+msgstr ""
+
+#. TRANSLATORS: Headline when the status page gave no wording of its own.
+#: cogs/uptime.py:771
+msgid "Services down"
+msgstr "Dienste ausgefallen"
+
+#. TRANSLATORS: Headline. Working, but not properly.
+#: cogs/uptime.py:774 cogs/uptime.py:821
+msgid "Services degraded"
+msgstr "Dienste beeinträchtigt"
+
+#. TRANSLATORS: Headline when everything is working.
+#: cogs/uptime.py:782 cogs/uptime.py:825
+msgid "All systems operational"
+msgstr "Alle Systeme laufen"
+
+#. TRANSLATORS: Headline counting the services that are down.
+#: cogs/uptime.py:807
+#, python-brace-format
+msgid "{n} service is down"
+msgid_plural "{n} services are down"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Headline counting services that answered again and are watched
+#. before they count as up.
+#: cogs/uptime.py:813
+#, python-brace-format
+msgid "{n} service is recovering"
+msgid_plural "{n} services are recovering"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Headline counting services that keep changing between up and
+#. down.
+#: cogs/uptime.py:818
+#, python-brace-format
+msgid "{n} service is unstable"
+msgid_plural "{n} services are unstable"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Headline. Planned work, not a fault.
+#: cogs/uptime.py:824
+msgid "Under maintenance"
+msgstr "Wartungsarbeiten"
+
+#. TRANSLATORS: Small print under the headline: "120 services".
+#: cogs/uptime.py:836
+#, python-brace-format
+msgid "{n} service"
+msgid_plural "{n} services"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Part of the counts in small print: "117 up".
+#: cogs/uptime.py:838
+#, python-brace-format
+msgid "{n} up"
+msgstr ""
+
+#. TRANSLATORS: Part of the counts in small print: "2 degraded".
+#: cogs/uptime.py:841
+#, python-brace-format
+msgid "{n} degraded"
+msgstr ""
+
+#. TRANSLATORS: Part of the counts in small print: "1 down".
+#: cogs/uptime.py:844
+#, python-brace-format
+msgid "{n} down"
+msgstr ""
+
+#. TRANSLATORS: Part of the counts in small print: "1 unstable".
+#: cogs/uptime.py:847
+#, python-brace-format
+msgid "{n} unstable"
+msgstr ""
+
+#: cogs/uptime.py:909
 #, python-brace-format
 msgid "The status page has not updated for {age}m. Anything over {threshold}m is treated as out of date, so this board may be behind."
 msgstr "Strona statusu nie była aktualizowana od {age} min. Wszystko powyżej {threshold} min jest traktowane jako nieaktualne, więc ta tablica może być opóźniona."
 
-#: cogs/uptime.py:732
+#: cogs/uptime.py:914
 msgid "The status page has not updated recently, so this board may be out of date."
 msgstr "Strona statusu nie była ostatnio aktualizowana, więc ta tablica może być nieaktualna."
 
-#: cogs/uptime.py:786
-msgid "operational"
-msgstr "działa"
-
-#: cogs/uptime.py:790
+#. TRANSLATORS: A group's summary: "42 of 42 up".
+#: cogs/uptime.py:965 ui/status_layout.py:257
 #, python-brace-format
-msgid "{n} service affected"
-msgid_plural "{n} services affected"
-msgstr[0] "problem z {n} usługą"
-msgstr[1] "problem z {n} usługami"
-msgstr[2] "problem z {n} usługami"
+msgid "{up} of {total} up"
+msgstr ""
 
-#: cogs/uptime.py:808
+#: cogs/uptime.py:981
 msgid "Some services are behind authentication and marked with a lock."
 msgstr "Niektóre usługi wymagają uwierzytelnienia i są oznaczone kłódką."
 
-#: cogs/uptime.py:827
+#. TRANSLATORS: A response time. {ms} is a number of milliseconds.
+#: cogs/uptime.py:993 ui/host_layout.py:258 ui/host_layout.py:304
+#, python-brace-format
+msgid "{ms} ms"
+msgstr ""
+
+#. TRANSLATORS: Small print under a service. {percent} is a number; the sign
+#. follows it.
+#: cogs/uptime.py:1003
+#, python-brace-format, python-format
+msgid "{percent}% over 30 days"
+msgstr ""
+
+#: cogs/uptime.py:1007
 #, python-brace-format
 msgid "uptime {percent}%"
 msgstr "{percent}% dostępności"
 
-#: cogs/uptime.py:1136
+#: cogs/uptime.py:1351
 #, python-brace-format
 msgid "Refreshed {count} uptime tracker message."
 msgid_plural "Refreshed {count} uptime tracker messages."
@@ -282,7 +457,7 @@ msgstr[0] "Odświeżono {count} wiadomość monitora."
 msgstr[1] "Odświeżono {count} wiadomości monitora."
 msgstr[2] "Odświeżono {count} wiadomości monitora."
 
-#: cogs/uptime.py:1143
+#: cogs/uptime.py:1358
 #, python-brace-format
 msgid "Sent {count} alert."
 msgid_plural "Sent {count} alerts."
@@ -290,123 +465,184 @@ msgstr[0] "Wysłano {count} powiadomienie."
 msgstr[1] "Wysłano {count} powiadomienia."
 msgstr[2] "Wysłano {count} powiadomień."
 
-#: cogs/uptime.py:1163 cogs/uptime.py:1190 cogs/uptime.py:1322
-#: ui/status_layout.py:91
-msgid "I could not fetch status data right now."
-msgstr "Nie udało się teraz pobrać danych o statusie."
-
-#: cogs/uptime.py:1166
+#: cogs/uptime.py:1382
 msgid "No services were found."
 msgstr "Nie znaleziono żadnych usług."
 
-#: cogs/uptime.py:1173
+#. TRANSLATORS: Reply when the status data could not be fetched.
+#: cogs/uptime.py:1407
+msgid "Can’t reach the status feed right now."
+msgstr ""
+
+#: cogs/uptime.py:1408
+msgid "Try again in a minute, or check the status page."
+msgstr ""
+
+#. TRANSLATORS: Reply when a command was used again too soon.
+#: cogs/uptime.py:1455
+msgid "Slow down a moment."
+msgstr ""
+
+#. TRANSLATORS: {seconds} is a whole number of seconds.
+#: cogs/uptime.py:1459
+#, python-brace-format
+msgid "Try again in {seconds} s."
+msgstr ""
+
+#. TRANSLATORS: Reply when someone without the permission runs a manager
+#. command.
+#. Manage Server is Discord's own name for the permission.
+#: cogs/uptime.py:1466
+msgid "You need Manage Server to do that."
+msgstr ""
+
+#. TRANSLATORS: {command} is a slash command such as /tracker setup.
+#: cogs/uptime.py:1470
+#, python-brace-format
+msgid "Ask a server admin to run {command}."
+msgstr ""
+
+#. TRANSLATORS: Reply when a command failed for a reason the member cannot fix.
+#: cogs/uptime.py:1477
+msgid "Something went wrong."
+msgstr ""
+
+#: cogs/uptime.py:1480
+msgid "Try again in a minute."
+msgstr ""
+
+#: cogs/uptime.py:1487
 msgid "Create a live uptime tracker message"
 msgstr "Utwórz aktualizowaną na żywo wiadomość monitora dostępności"
 
-#: cogs/uptime.py:1182 cogs/uptime.py:1224 cogs/uptime.py:1231
-#: cogs/uptime.py:1238 cogs/uptime.py:1362 cogs/uptime.py:1410
-#: cogs/uptime.py:1448 cogs/uptime.py:1472
+#: cogs/uptime.py:1499 cogs/uptime.py:1545 cogs/uptime.py:1556
+#: cogs/uptime.py:1567 cogs/uptime.py:1704 cogs/uptime.py:1768
+#: cogs/uptime.py:1812 cogs/uptime.py:1841
 msgid "Cannot use this command here."
 msgstr "Nie można użyć tej komendy w tym miejscu."
 
-#: cogs/uptime.py:1203
+#: cogs/uptime.py:1521
 msgid "Uptime tracker message created. It will refresh automatically."
 msgstr "Utworzono wiadomość monitora dostępności. Będzie odświeżana automatycznie."
 
-#: cogs/uptime.py:1207
+#: cogs/uptime.py:1526
 msgid "Refresh all live uptime tracker messages"
 msgstr "Odśwież wszystkie wiadomości monitora dostępności"
 
-#: cogs/uptime.py:1218
+#: cogs/uptime.py:1536
 msgid "Send status alerts to this channel"
 msgstr "Wysyłaj powiadomienia o statusie na ten kanał"
 
-#: cogs/uptime.py:1247
+#: cogs/uptime.py:1580
 msgid "Status alerts will be sent to this channel."
 msgstr "Powiadomienia o statusie będą wysyłane na ten kanał."
 
-#: cogs/uptime.py:1292
+#: cogs/uptime.py:1626
 msgid "Service status, by group or by host"
 msgstr "Status usług, według grupy lub hosta"
 
-#: cogs/uptime.py:1294
+#: cogs/uptime.py:1628
 msgid "Show one group's services"
 msgstr "Pokaż usługi jednej grupy"
 
-#: cogs/uptime.py:1295
+#: cogs/uptime.py:1629
 msgid "Show one service in detail, with its uptime history"
 msgstr "Pokaż szczegóły jednej usługi wraz z historią dostępności"
 
-#: cogs/uptime.py:1296
+#: cogs/uptime.py:1630
 msgid "List every service currently in this state"
 msgstr "Wypisz wszystkie usługi obecnie o tym statusie"
 
-#: cogs/uptime.py:1301 ui/status_layout.py:509
+#. TRANSLATORS: Choice in a command that filters services by their state.
+#. TRANSLATORS: Choice in a command that filters services by state, and a
+#. service's state
+#. elsewhere.
+#: cogs/uptime.py:1635 ui/host_layout.py:94
 msgid "Down"
 msgstr "Niedostępne"
 
-#: cogs/uptime.py:1304 ui/status_layout.py:511
+#. TRANSLATORS: Choice in that filter, and a service's state. Working, but not
+#. properly.
+#. TRANSLATORS: Choice in that filter, and a service's state. Working, but not
+#. properly.
+#: cogs/uptime.py:1638 ui/host_layout.py:96
 msgid "Degraded"
 msgstr "Zakłócone"
 
-#: cogs/uptime.py:1306
+#. TRANSLATORS: Choice in that same filter, meaning either state.
+#: cogs/uptime.py:1640
 msgid "Down or degraded"
 msgstr "Niedostępne lub z zakłóceniami"
 
-#: cogs/uptime.py:1331
+#: cogs/uptime.py:1664
 #, python-brace-format
 msgid "I could not find a service called {name}."
 msgstr "Nie znaleziono usługi o nazwie {name}."
 
-#: cogs/uptime.py:1341
+#: cogs/uptime.py:1678
 #, python-brace-format
 msgid "I could not find a group called {name}."
 msgstr "Nie znaleziono grupy o nazwie {name}."
 
-#: cogs/uptime.py:1356
+#: cogs/uptime.py:1695
 msgid "Show this server's tracker settings"
 msgstr "Pokaż ustawienia monitora na tym serwerze"
 
-#: cogs/uptime.py:1377
-#, python-brace-format
-msgid "{value} (default)"
-msgstr "{value} (domyślnie)"
+#. TRANSLATORS: Heading of the reply listing this server's tracker settings.
+#: cogs/uptime.py:1712
+msgid "Tracker settings"
+msgstr ""
 
-#: cogs/uptime.py:1384
+#. TRANSLATORS: Shown beside a setting nobody has changed. {value} is the
+#. inherited value.
+#: cogs/uptime.py:1723
+#, python-brace-format
+msgid "{value} · default"
+msgstr ""
+
+#: cogs/uptime.py:1725
 msgid "Change one with `/tracker set`."
 msgstr "Zmień je komendą `/tracker set`."
 
-#: cogs/uptime.py:1388
+#. TRANSLATORS: The language setting when nobody chose one: the server's own is
+#. used.
+#: cogs/uptime.py:1738
+msgid "follows the server"
+msgstr ""
+
+#: cogs/uptime.py:1743
 msgid "Change a tracker setting for this server"
 msgstr "Zmień ustawienie monitora na tym serwerze"
 
-#: cogs/uptime.py:1390
+#: cogs/uptime.py:1745
 msgid "Which setting to change"
 msgstr "Które ustawienie zmienić"
 
-#: cogs/uptime.py:1391
+#: cogs/uptime.py:1746
 msgid "The new value. Leave this empty to go back to the default."
 msgstr "Nowa wartość. Zostaw puste, aby wrócić do domyślnej."
 
-#: cogs/uptime.py:1423
+#. TRANSLATORS: Reply after clearing a setting. {setting} is one of the setting
+#. labels.
+#: cogs/uptime.py:1782
 #, python-brace-format
 msgid "{setting} is back to the default: {value}"
 msgstr "{setting} wróciło do wartości domyślnej: {value}"
 
-#: cogs/uptime.py:1436
+#: cogs/uptime.py:1796
 #, python-brace-format
 msgid "{setting} is now {value}. It applies from the next refresh."
 msgstr "{setting} zmieniono na {value}. Zadziała od następnego odświeżenia."
 
-#: cogs/uptime.py:1442
+#: cogs/uptime.py:1803
 msgid "Stop sending status alerts in this guild"
 msgstr "Przestań wysyłać powiadomienia o statusie na tym serwerze"
 
-#: cogs/uptime.py:1456
+#: cogs/uptime.py:1822
 msgid "Status alerts are now disabled for this guild."
 msgstr "Powiadomienia o statusie są teraz wyłączone na tym serwerze."
 
-#: cogs/uptime.py:1459
+#: cogs/uptime.py:1825
 #, python-brace-format
 msgid "{n} panel removed."
 msgid_plural "{n} panels removed."
@@ -414,201 +650,130 @@ msgstr[0] "Usunięto {n} panel."
 msgstr[1] "Usunięto {n} panele."
 msgstr[2] "Usunięto {n} paneli."
 
-#: cogs/uptime.py:1465
+#: cogs/uptime.py:1831
 msgid "Stop tracking the live uptime message for this guild"
 msgstr "Przestań śledzić wiadomość dostępności na tym serwerze"
 
-#: cogs/uptime.py:1494
+#: cogs/uptime.py:1865
 msgid "Removed the tracked uptime message for this guild."
 msgstr "Usunięto wiadomość dostępności na tym serwerze."
 
-#: cogs/uptime.py:1497
+#: cogs/uptime.py:1868
 msgid "The board itself could not be deleted and is now stale."
 msgstr "Nie udało się usunąć samej tablicy i jest teraz nieaktualna."
 
-#: cogs/uptime.py:1505
+#: cogs/uptime.py:1876
 msgid "Who made this bot, and how to run your own"
 msgstr "Kto stworzył tego bota i jak uruchomić własnego"
 
-#: cogs/uptime.py:1516
+#. TRANSLATORS: An outage affects services, not people.
+#: cogs/uptime.py:1887
 msgid "Recent outages and the services they affected"
 msgstr "Ostatnie awarie i usługi, których dotyczyły"
 
-#: cogs/uptime.py:1529
+#: cogs/uptime.py:1907
 msgid "View live service uptime"
 msgstr "Zobacz dostępność usług na żywo"
 
-#: ui/status_layout.py:79
-msgid "Pick a group for the detail view"
-msgstr "Wybierz grupę, aby zobaczyć szczegóły"
-
-#: ui/status_layout.py:133
-#, python-brace-format
-msgid "**Active outages** — {summary}"
-msgstr "**Trwające awarie** — {summary}"
-
-#: ui/status_layout.py:169
-#, python-brace-format
-msgid "Filtered to {states}"
-msgstr "Filtr: {states}"
-
-#: ui/status_layout.py:178
-#, python-brace-format
-msgid "**Up:** {up} | **Down:** {down} | **Degraded:** {degraded} | **Unstable:** {unstable}"
-msgstr "**Działa:** {up} | **Niedostępne:** {down} | **Zakłócone:** {degraded} | **Niestabilne:** {unstable}"
-
-#: ui/status_layout.py:202
-msgid "Nothing in that state right now."
-msgstr "Nic nie jest teraz o tym statusie."
-
-#: ui/status_layout.py:232
-#, python-brace-format
-msgid "Last updated {when}"
-msgstr "Ostatnia aktualizacja {when}"
-
-#: ui/status_layout.py:235
-msgid "The status page did not say when this was generated"
-msgstr "Strona statusu nie podała, kiedy to wygenerowano"
-
-#: ui/status_layout.py:245 ui/status_layout.py:309
-#, python-brace-format
-msgid "{count} more not shown here"
-msgid_plural "{count} more not shown here"
-msgstr[0] "{count} więcej nie pokazano"
-msgstr[1] "{count} więcej nie pokazano"
-msgstr[2] "{count} więcej nie pokazano"
-
-#: ui/status_layout.py:255 ui/status_layout.py:324
-#, python-brace-format
-msgid "Developed by {brand}"
-msgstr "Stworzone przez {brand}"
-
-#: ui/status_layout.py:274 ui/status_layout.py:328 ui/status_layout.py:436
-#: ui/status_layout.py:668
-msgid "Full Status Page"
-msgstr "Pełna strona statusu"
-
-#: ui/status_layout.py:321
-#, python-brace-format
-msgid "Live status: [pinned panels]({url})"
-msgstr "Status na żywo: [przypięte panele]({url})"
-
-#: ui/status_layout.py:357
-msgid "Uptime Tracker"
-msgstr "Monitor statusu"
-
-#: ui/status_layout.py:359
-#, python-brace-format
-msgid "A live status board for Stremio addons, developed by {brand}."
-msgstr "Tablica statusu na żywo dla dodatków Stremio, stworzona przez {brand}."
-
-#: ui/status_layout.py:366
-#, python-brace-format
-msgid ""
-"**Version**\n"
-"`v{version}`"
-msgstr ""
-"**Wersja**\n"
-"`v{version}`"
-
-#: ui/status_layout.py:369
-#, python-brace-format
-msgid ""
-"**Source**\n"
-"Open source under the MIT licence — run your own instance from [GitHub]({url})."
-msgstr ""
-"**Źródło**\n"
-"Otwarte oprogramowanie na licencji MIT — uruchom własną instancję z [GitHuba]({url})."
-
-#: ui/status_layout.py:380
-msgid "Status Page"
-msgstr "Strona statusu"
-
-#: ui/status_layout.py:384
-msgid "Support"
-msgstr "Wsparcie"
-
-#: ui/status_layout.py:386
-msgid "Community"
-msgstr "Społeczność"
-
-#: ui/status_layout.py:389
-msgid "Message Ibby"
-msgstr "Napisz do Ibby'ego"
-
-#: ui/status_layout.py:418
-msgid "Recent incidents"
-msgstr "Ostatnie incydenty"
-
-#: ui/status_layout.py:428
-#, python-brace-format
-msgid "{count} older not shown here"
-msgid_plural "{count} older not shown here"
-msgstr[0] "{count} starszy nie pokazano"
-msgstr[1] "{count} starsze nie pokazano"
-msgstr[2] "{count} starszych nie pokazano"
-
-#: ui/status_layout.py:506
+#. TRANSLATORS: A service's state, shown as a single word beside it.
+#: ui/host_layout.py:91
 msgid "Up"
 msgstr "Działa"
 
-#: ui/status_layout.py:514 ui/status_layout.py:624
+#. TRANSLATORS: A service's state, one word beside its name. It answered again
+#. and is
+#. being watched before it counts as up.
+#: ui/host_layout.py:99
 msgid "Recovering"
 msgstr "Przywracane"
 
-#: ui/status_layout.py:516
+#. TRANSLATORS: A service's state, one word beside its name. Planned work, not
+#. a fault.
+#: ui/host_layout.py:101
 msgid "Maintenance"
 msgstr "Prace serwisowe"
 
-#: ui/status_layout.py:519
+#. TRANSLATORS: A service's state, one word beside its name. Nothing has been
+#. heard about
+#. it either way.
+#: ui/host_layout.py:104
 msgid "Unknown"
 msgstr "Nieznany"
 
-#: ui/status_layout.py:546
-msgid "I could not fetch that service right now."
-msgstr "Nie udało się teraz pobrać tej usługi."
-
-#: ui/status_layout.py:590
+#. TRANSLATORS: Headline. The service answers, but slowly or partly.
+#: ui/host_layout.py:117
 #, python-brace-format
-msgid "**State** · {state}"
-msgstr "**Stan** · {state}"
+msgid "{name} is slow"
+msgstr ""
 
-#: ui/status_layout.py:598
+#. TRANSLATORS: Headline. The service answered again and is watched before it
+#. counts as up.
+#: ui/host_layout.py:120
 #, python-brace-format
-msgid "**HTTP** · {status}"
-msgstr "**HTTP** · {status}"
+msgid "{name} is recovering"
+msgstr ""
 
-#: ui/status_layout.py:604
+#. TRANSLATORS: Headline. Planned work, not a fault.
+#: ui/host_layout.py:123
 #, python-brace-format
-msgid "**Latency** · {ms}ms"
-msgstr "**Opóźnienie** · {ms} ms"
+msgid "{name} is in maintenance"
+msgstr ""
 
-#: ui/status_layout.py:611
+#. TRANSLATORS: Headline. Nothing has been heard about the service either way.
+#: ui/host_layout.py:126
 #, python-brace-format
-msgid "**Since** · {when}"
-msgstr "**Od** · {when}"
+msgid "No recent check for {name}"
+msgstr ""
 
-#: ui/status_layout.py:622
-msgid "⚠️ Flapping between states"
-msgstr "⚠️ Stan się waha"
+#. TRANSLATORS: Headline. {name} is a service name.
+#: ui/host_layout.py:128
+#, python-brace-format
+msgid "{name} is up"
+msgstr ""
 
-#: ui/status_layout.py:627
-msgid "🔧 Under maintenance"
-msgstr "🔧 Prace serwisowe"
-
-#: ui/status_layout.py:657 ui/status_layout.py:696
+#. TRANSLATORS: Buttons choosing how far back a service's history chart
+#. reaches.
+#: ui/host_layout.py:230 ui/host_layout.py:319
 msgid "7 days"
 msgstr "7 dni"
 
-#: ui/status_layout.py:659 ui/status_layout.py:696
+#. TRANSLATORS: Button choosing how far back the history chart reaches.
+#: ui/host_layout.py:232 ui/host_layout.py:319
 msgid "30 days"
 msgstr "30 dni"
 
-#: ui/status_layout.py:663
+#. TRANSLATORS: Button choosing to show the last few individual checks
+#. instead of a chart.
+#: ui/host_layout.py:235
 msgid "Recent checks"
 msgstr "Ostatnie kontrole"
 
-#: ui/status_layout.py:685
+#. TRANSLATORS: Link button label, opens the status website where alerts are
+#. set up.
+#: ui/host_layout.py:237 ui/kit.py:147
+msgid "Get alerts"
+msgstr ""
+
+#. TRANSLATORS: A warning under a service that keeps changing between up and
+#. down.
+#: ui/host_layout.py:271
+msgid "⚠️ Flapping between states"
+msgstr "⚠️ Stan się waha"
+
+#. TRANSLATORS: A note under a service having planned work done.
+#: ui/host_layout.py:275
+msgid "🔧 Under maintenance"
+msgstr "🔧 Prace serwisowe"
+
+#. TRANSLATORS: Uptime figures for several windows. {windows} is a list like
+#. "1h 99.1% ·
+#. 24h 99.8%".
+#: ui/host_layout.py:293
+#, python-brace-format
+msgid "**Uptime** · {windows}"
+msgstr ""
+
+#: ui/host_layout.py:308
 #, python-brace-format
 msgid "Last check"
 msgid_plural "Last {n} checks"
@@ -616,7 +781,10 @@ msgstr[0] "Ostatnia kontrola"
 msgstr[1] "Ostatnie {n} kontroli"
 msgstr[2] "Ostatnich {n} kontroli"
 
-#: ui/status_layout.py:703
+#. TRANSLATORS: One item in a comma-separated caption: "168 periods, no
+#. outages". A
+#. period is one block of the history chart.
+#: ui/host_layout.py:324
 #, python-brace-format
 msgid "{n} period"
 msgid_plural "{n} periods"
@@ -624,7 +792,8 @@ msgstr[0] "{n} okres"
 msgstr[1] "{n} okresy"
 msgstr[2] "{n} okresów"
 
-#: ui/status_layout.py:709
+#. TRANSLATORS: One item in that caption, counting periods that had an outage.
+#: ui/host_layout.py:328
 #, python-brace-format
 msgid "{n} with an outage"
 msgid_plural "{n} with an outage"
@@ -632,11 +801,15 @@ msgstr[0] "{n} z awarią"
 msgstr[1] "{n} z awarią"
 msgstr[2] "{n} z awarią"
 
-#: ui/status_layout.py:713
+#. TRANSLATORS: One item in a comma-separated caption: "168 periods, no
+#. outages".
+#: ui/host_layout.py:331
 msgid "no outages"
 msgstr "brak awarii"
 
-#: ui/status_layout.py:720
+#. TRANSLATORS: One item in that caption, counting periods that were degraded
+#. rather than down.
+#: ui/host_layout.py:338
 #, python-brace-format
 msgid "{n} with slow or failed checks"
 msgid_plural "{n} with slow or failed checks"
@@ -644,15 +817,167 @@ msgstr[0] "{n} z wolnymi lub nieudanymi kontrolami"
 msgstr[1] "{n} z wolnymi lub nieudanymi kontrolami"
 msgstr[2] "{n} z wolnymi lub nieudanymi kontrolami"
 
-#: ui/status_layout.py:727
+#. TRANSLATORS: One item in a comma-separated caption, meaning the window is
+#. not fully covered.
+#: ui/host_layout.py:345
 msgid "partial history"
 msgstr "niepełna historia"
 
-#: ui/status_layout.py:730
+#. TRANSLATORS: Caption over the history chart. {span} is a length of time such
+#. as "7
+#. days".
+#: ui/host_layout.py:348
 #, python-brace-format
 msgid "Last {span}"
 msgstr "Ostatnie {span}"
 
-#~ msgid "{percent} uptime"
-#~ msgstr "{percent} dostępności"
+#. TRANSLATORS: Credit line at the foot. {brand} is a company name and is never
+#. translated.
+#: ui/kit.py:127
+#, python-brace-format
+msgid "Developed by {brand}"
+msgstr "Stworzone przez {brand}"
+
+#. TRANSLATORS: Link button label, opens the status website.
+#. TRANSLATORS: Link button labels on the about card.
+#: ui/kit.py:144 ui/status_layout.py:450
+msgid "Status page"
+msgstr "Statusseite"
+
+#. TRANSLATORS: A length of time in minutes, abbreviated.
+#: ui/kit.py:178
+#, python-brace-format
+msgid "{minutes} min"
+msgstr ""
+
+#. TRANSLATORS: A length of time in days and hours, abbreviated.
+#: ui/kit.py:183
+#, python-brace-format
+msgid "{days} d {hours} h"
+msgstr ""
+
+#. TRANSLATORS: A length of time in whole hours, abbreviated.
+#: ui/kit.py:186
+#, python-brace-format
+msgid "{hours} h"
+msgstr ""
+
+#. TRANSLATORS: A length of time in hours and minutes, abbreviated.
+#: ui/kit.py:188
+#, python-brace-format
+msgid "{hours} h {minutes} min"
+msgstr ""
+
+#. TRANSLATORS: Why a service is down: the check gave up waiting for an answer.
+#: ui/kit.py:210
+msgid "Didn’t answer in time"
+msgstr ""
+
+#. TRANSLATORS: Why a service is down: it answered but offered nothing to play.
+#: ui/kit.py:213
+msgid "Returned no streams"
+msgstr ""
+
+#. TRANSLATORS: Button beside a service, opens its detail view.
+#: ui/kit.py:271
+msgid "Details"
+msgstr ""
+
+#. TRANSLATORS: The board hit its size limit. Sits under a truncated list.
+#: ui/status_layout.py:87
+#, python-brace-format
+msgid "{count} more not shown here"
+msgid_plural "{count} more not shown here"
+msgstr[0] "{count} więcej nie pokazano"
+msgstr[1] "{count} więcej nie pokazano"
+msgstr[2] "{count} więcej nie pokazano"
+
+#. TRANSLATORS: Placeholder text in a dropdown listing the service groups.
+#: ui/status_layout.py:123
+msgid "Show a group…"
+msgstr ""
+
+#. TRANSLATORS: Small print replacing the timestamp when the status page gave
+#. none.
+#: ui/status_layout.py:190
+msgid "The status page did not say when this was generated"
+msgstr "Strona statusu nie podała, kiedy to wygenerowano"
+
+#: ui/status_layout.py:279
+msgid "Nothing in that state right now."
+msgstr "Nic nie jest teraz o tym statusie."
+
+#. TRANSLATORS: Says the board is showing only some services. {states} is a
+#. list of
+#. state names.
+#: ui/status_layout.py:282
+#, python-brace-format
+msgid "Filtered to {states}"
+msgstr "Filtr: {states}"
+
+#. TRANSLATORS: Link button label, opens the full list of past outages.
+#: ui/status_layout.py:323 ui/status_layout.py:487
+msgid "All incidents"
+msgstr ""
+
+#. TRANSLATORS: Under an outage alert. The bot posts again when the service
+#. answers.
+#: ui/status_layout.py:370
+#, python-brace-format
+msgid "We check every minute and post here when it’s back."
+msgid_plural "We check every {n} minutes and post here when it’s back."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Markdown link. Only the words outside the square brackets are
+#. translated.
+#: ui/status_layout.py:381
+#, python-brace-format
+msgid "Live status in the [pinned panels]({url})."
+msgstr ""
+
+#: ui/status_layout.py:422
+msgid "Uptime Tracker"
+msgstr "Monitor statusu"
+
+#. TRANSLATORS: The bot's own name, as the heading of its about card.
+#. TRANSLATORS: {brand} is a company name and is never translated.
+#: ui/status_layout.py:431
+#, python-brace-format
+msgid "A live status board for Stremio addons, by {brand}."
+msgstr ""
+
+#. TRANSLATORS: Small print on the about card. The version number is not
+#. translated.
+#: ui/status_layout.py:434
+#, python-brace-format
+msgid "v{version} · MIT licence · [source on GitHub]({url})"
+msgstr ""
+
+#: ui/status_layout.py:444
+#, python-brace-format
+msgid "**Something broken?** Ask in the {brand} Discord or send a DM. Every message gets read."
+msgstr ""
+
+#. TRANSLATORS: Link button label, opens the community chat server.
+#: ui/status_layout.py:452
+msgid "Discord"
+msgstr ""
+
+#. TRANSLATORS: Link button label, opens a direct message with the developer.
+#: ui/status_layout.py:454
+msgid "DM"
+msgstr ""
+
+#. TRANSLATORS: Link button label. Financial support for the project, not
+#. customer support. Ko-fi is a site name.
+#: ui/status_layout.py:457
+msgid "Ko-fi"
+msgstr ""
+
+#. TRANSLATORS: Heading above a list of past outages.
+#: ui/status_layout.py:483
+msgid "Recent incidents"
+msgstr "Ostatnie incydenty"
 

@@ -60,14 +60,14 @@ def test_counting_treats_recovering_as_down_and_wording_does_not() -> None:
 
 def test_a_recovering_service_is_not_described_as_not_responding() -> None:
     line = _cog().outage_line(cast(Any, RECOVERING))
-    assert "responding again" in line
+    assert "answering again" in line and "down for" not in line
     assert line.startswith("🟡"), line
 
 
 def test_a_service_that_is_actually_down_still_reads_red() -> None:
     line = _cog().outage_line(cast(Any, DOWN))
     assert line.startswith("🔴"), line
-    assert "responding again" not in line
+    assert "answering again" not in line
 
 
 def test_the_emoji_follows_the_page_and_renders_recovering_amber() -> None:
@@ -82,65 +82,51 @@ def _panel(services, key="outages"):
         active_outages=lambda _d: services,
         recovering_services=lambda _d: [s for s in services if status_api.service_recovering(s)],
         known_issues=lambda _d: [],
-        outage_line=cog.outage_line,
+        outage_row=cog.outage_row,
+        get_state_emoji=cog.get_state_emoji,
+        last_updated_unix=lambda _d: None,
+        incident_markers=cog.incident_markers,
         known_issue_line=lambda _s: "",
         bulletin=lambda _d: None,
         bulletin_lines=lambda _b: [],
     )
-    specs = {spec[0]: spec for spec in build_panel_specs(cast(Any, stub), {}, [])}
+    specs = {spec.key: spec for spec in build_panel_specs(cast(Any, stub), {}, [])}
     return specs[key]
 
 
 def test_the_heading_counts_the_two_separately() -> None:
-    heading = _panel([DOWN, RECOVERING])[1]
-    # The panel says the same words as the board, which the test below pins.
-    assert "1 service not responding" in heading
+    heading = _panel([DOWN, RECOVERING]).heading
+    assert "1 down" in heading
     assert "1 recovering" in heading
-    assert "2 services not responding" not in heading, "a service returning 200 was counted as not responding"
+    assert "2 down" not in heading, "a service returning 200 was counted as down"
 
 
 def test_only_recovering_is_amber_rather_than_red() -> None:
-    key, heading, _lines, accent = _panel([RECOVERING])
-    assert "not responding" not in heading, heading
-    assert "1 recovering" in heading
-    assert heading.startswith("## 🟡"), heading
-    assert accent != 0xD90429, "an estate with nothing down was drawn as an outage"
+    spec = _panel([RECOVERING])
+    assert "down" not in spec.heading, spec.heading
+    assert "1 recovering" in spec.heading
+    assert spec.accent == 0xF0A93B, "an estate with nothing down was drawn as an outage"
 
 
 def test_nothing_wrong_still_reads_green() -> None:
-    _key, heading, lines, accent = _panel([])
-    assert heading == "## 🟢 Active outages"
-    assert lines == ["Everything is responding."]
-    assert accent == 0x2A9D8F
+    spec = _panel([])
+    assert spec.heading == "## Active outages"
+    assert spec.lines == ["🟢 Everything is responding."]
+    assert spec.accent == 0x5BD69A
 
 
-# The board carries its own copy of the outage heading. Fixing the panel alone
-# left the two surfaces disagreeing in the same message.
-def test_the_board_heading_makes_the_same_split_as_the_panel() -> None:
-    from i18n import translator_for
-    from ui.status_layout import _with_outages
-
+# The board lists what is broken with the same split as the panel.
+def test_the_board_lists_the_recovering_service_as_recovering() -> None:
     cog = _cog()
-    services = [DOWN, RECOVERING]
-    stub = SimpleNamespace(
-        active_outages=lambda _d: services,
-        recovering_services=lambda _d: [s for s in services if status_api.service_recovering(s)],
-        outage_line=cog.outage_line,
-    )
-    head = _with_outages(cast(Any, stub), {}, ["rest"], translator_for(None))[0]
-    assert "1 service not responding" in head, head
-    assert "1 recovering" in head, head
-    assert "2 services not responding" not in head
+    data = {"services": [DOWN, RECOVERING]}
+    rows = cog.problem_rows(cast(Any, data))
+    assert [row.service_id for row in rows] == ["tmdb", "torbox-app"]
+    assert "· down for" in rows[0].text
+    assert "· recovering" in rows[1].text and "down for" not in rows[1].text
 
 
-def test_the_board_heading_is_unchanged_when_nothing_is_recovering() -> None:
-    from i18n import translator_for
-    from ui.status_layout import _with_outages
-
+def test_a_recovering_service_is_not_named_as_down_in_the_headline() -> None:
     cog = _cog()
-    stub = SimpleNamespace(
-        active_outages=lambda _d: [DOWN],
-        recovering_services=lambda _d: [],
-        outage_line=cog.outage_line,
-    )
-    assert _with_outages(cast(Any, stub), {}, [], translator_for(None))[0] == "**Active outages** — 1 service not responding"
+    state, headline = cog.status_headline([DOWN, RECOVERING], {})
+    assert state == "DOWN"
+    assert headline == "tmdb is down"

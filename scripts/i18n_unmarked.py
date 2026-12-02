@@ -24,7 +24,14 @@ from babel.messages.extract import DEFAULT_KEYWORDS, extract_from_file
 ROOT = Path(__file__).resolve().parents[1]
 # Every file that composes text a member reads. A file left off this list is
 # invisible to the check, which is how a whole panel shipped untranslated.
-SOURCES = ("cogs/uptime.py", "ui/status_layout.py", "incidents.py", "panels.py")
+SOURCES = (
+    "cogs/uptime.py",
+    "ui/status_layout.py",
+    "ui/host_layout.py",
+    "ui/kit.py",
+    "incidents.py",
+    "panels.py",
+)
 KEYWORDS = {**DEFAULT_KEYWORDS, "_L": None}
 
 LOG_OBJECT = re.compile(r"^(log|logger|logging)$")
@@ -69,7 +76,16 @@ ALLOWED = {
     "h1", "h12", "h24", "d7", "d30", "recent", "uptime_window_",
     "1h", "12h", "24h", "7d", "30d",
     # Discord timestamp syntax, units and format specs
-    "<t:", ":R>", "ms", "ms)\n", ".1f", ".2f",
+    "<t:", ":R>", "ms", "ms)\n", ".1f", ".2f", ":t>",
+    # the credit's version suffix
+    " · v",
+    # application emoji names, and the custom id a Details button carries
+    "up", "down", "warn", "maint", "idle", "thumb_up", "thumb_down", "thumb_warn",
+    "thumb_uptime", "thumb_ibbylabs", "uptime_host:", r"uptime_host:(?P<service_id>.+)",
+    # status page routes
+    "/?subscribe=1", "/incidents",
+    # status codes inside check errors, read by pattern
+    r"status=(\d{3})", r"^HTTP \d{3}$",
 }
 
 

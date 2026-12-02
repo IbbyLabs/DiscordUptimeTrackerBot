@@ -23,13 +23,27 @@ from incidents import (
     alertable_rows,
     build_page_incident_messages,
     format_page_incidents,
+    incident_history_note,
     plan_page_incident_alerts,
     visible_service_keys,
 )
 from tracker_db import GUILD_SETTING_FIELDS
 
+from ui.kit import (
+    BULLETIN_MARK,
+    FALLBACK_EMOJI,
+    STATE_EMOJI_NAMES,
+    DetailRow,
+    HostDetailsButton,
+    NoticeLayout,
+    duration_text,
+    kit_for,
+    plain_cause,
+    seconds_between,
+)
 from ui.status_layout import (
     AboutLayout,
+    AlertLayout,
     HostLayout,
     IncidentHistoryLayout,
     PanelLayout,
@@ -113,7 +127,7 @@ def validate_guild_setting(
 
 StatusData = dict[str, Any]
 StatusSender = Callable[[discord.ui.LayoutView], Awaitable[object]]
-ErrorSender = Callable[[str], Awaitable[object]]
+ErrorSender = Callable[[discord.ui.LayoutView], Awaitable[object]]
 StatusViewSender = Callable[[discord.Embed, discord.ui.View], Awaitable[object]]
 def _discord_relative(iso: str) -> str:
     """An ISO timestamp as Discord's relative stamp, or the raw text.
@@ -212,10 +226,26 @@ class UptimeCog(commands.Cog):
         one reaches every render without touching them.
         """
         return {
-            "healthy": await self.guild_setting(guild_id, "status_emoji"),
+            "healthy": await self.guild_status_emoji(guild_id),
             "page_url": await self.guild_setting(guild_id, "status_page_url"),
             "translate": translator_for(await self.guild_locale(guild_id)),
         }
+
+    async def guild_status_emoji(self, guild_id: int | str | None) -> str | None:
+        """The healthy emoji someone chose, for this guild or the instance.
+
+        None means nobody chose one, and the kit's app emoji is drawn instead.
+        """
+
+        override = getattr(self.bot.config, "STATUS_EMOJI_OVERRIDE", None)
+        if guild_id is None:
+            return override
+        key = str(guild_id)
+        row = self._settings_cache.get(key)
+        if row is None:
+            row = await self.bot.db.get_guild_settings(key) or {}
+            self._settings_cache[key] = row
+        return row.get("status_emoji") or override
 
     async def guild_translator(self, guild_id: int | str | None) -> Translator:
         """The translator for a guild, for call sites that render no settings."""
@@ -241,6 +271,9 @@ class UptimeCog(commands.Cog):
         self._settings_cache.pop(str(guild_id), None)
 
     async def cog_load(self) -> None:
+        # Details buttons carry the service in their custom id, so a board or
+        # alert posted before a restart still answers.
+        self.bot.add_dynamic_items(HostDetailsButton)
         self.refresh_status_task.change_interval(minutes=self.bot.config.REFRESH_MINUTES)
         self.refresh_status_task.start()
         data = await self.fetch_status()
@@ -299,17 +332,26 @@ class UptimeCog(commands.Cog):
             if channel is None:
                 continue
             settings = await self.guild_render_settings(guild_id)
-            specs = build_panel_specs(self, data, incidents, settings.get("translate"))
-            for panel, heading, lines, accent in specs:
+            specs = build_panel_specs(
+                self, data, incidents, settings.get("translate"), settings.get("healthy")
+            )
+            for spec in specs:
                 await self.sync_panel(
                     guild_id,
-                    panel,
+                    spec.key,
                     channel,
-                    PanelLayout(self, heading, lines, accent, **settings),
+                    PanelLayout(
+                        self,
+                        spec.heading,
+                        spec.lines,
+                        spec.accent,
+                        history=spec.history,
+                        **settings,
+                    ),
                 )
             # A conditional panel goes when its condition does, rather than
             # sitting pinned with nothing in it.
-            rendered = {panel for panel, _heading, _lines, _accent in specs}
+            rendered = {spec.key for spec in specs}
             for panel in PANEL_KEYS:
                 if panel not in rendered:
                     await self.remove_panel(guild_id, panel)
@@ -402,13 +444,15 @@ class UptimeCog(commands.Cog):
     def bulletin_lines(
         self, bulletin: dict[str, Any], translate: "Translator | None" = None
     ) -> list[str]:
+        """The announcement as the Known issues panel shows it."""
         _ = translate or translator_for(None)
         title = str(bulletin.get("title") or "").strip()
         message = str(bulletin.get("message") or "").strip()
         # TRANSLATORS: Heading of an operator's announcement that carries no title of its own.
-        head = f"📢 **{title}**" if title else f"📢 **{_('Notice')}**"
+        head = f"{BULLETIN_MARK} **{title}**" if title else f"{BULLETIN_MARK} **{_('Notice')}**"
         lines = [head, message]
 
+        small = []
         affected = bulletin.get("affectedServices")
         names = [
             str(item.get("name") or item.get("id") or "").strip()
@@ -421,24 +465,37 @@ class UptimeCog(commands.Cog):
             if extra > 0:
                 # TRANSLATORS: Line under an announcement. {names} is a comma-separated list of
                 # service names.
-                line = _.ngettext(
+                small.append(_.ngettext(
                     "Affects {names} and {n} more",
                     "Affects {names} and {n} more",
                     extra,
-                ).format(names=shown, n=extra)
+                ).format(names=shown, n=extra))
             else:
                 # TRANSLATORS: Line under an announcement listing the services it concerns.
-                line = _("Affects {names}").format(names=shown)
-            lines.append("-# " + line)
+                small.append(_("Affects {names}").format(names=shown))
 
         updated = str(bulletin.get("updatedAt") or "")
         if updated:
-            lines.append(
-                # TRANSLATORS: Small print under an announcement. {when} renders as "3 minutes
-                # ago".
-                "-# " + _("Updated {when}").format(when=_discord_relative(updated))
-            )
+            # TRANSLATORS: Small print under an announcement. {when} renders as "3 minutes ago".
+            small.append(_("updated {when}").format(when=_discord_relative(updated)))
+        if small:
+            text = " · ".join(small)
+            lines.append("-# " + text[:1].upper() + text[1:])
         return lines
+
+    def board_bulletin_text(
+        self, bulletin: dict[str, Any], translate: "Translator | None" = None
+    ) -> str:
+        """The announcement as the board shows it: a note from the operator."""
+        _ = translate or translator_for(None)
+        # TRANSLATORS: Label on an operator's announcement. {brand} is a company name.
+        head = f"{BULLETIN_MARK} **" + _("From {brand}").format(brand="IbbyLabs") + "**"
+        updated = str(bulletin.get("updatedAt") or "")
+        if updated:
+            head += f" · {_discord_relative(updated)}"
+        title = str(bulletin.get("title") or "").strip()
+        message = str(bulletin.get("message") or "").strip()
+        return "\n".join(part for part in (head, f"**{title}**" if title else "", message) if part)
 
     def known_issues(self, data: StatusData) -> list[StatusData]:
         """Services deliberately taken offline, with the reason given.
@@ -469,14 +526,13 @@ class UptimeCog(commands.Cog):
             or _("No reason given")
         ).strip()
         started = str(maintenance.get("startedAt") or maintenance.get("changedAt") or "")
-        when = (
-            # TRANSLATORS: Tail of an outage line: "Torbox (Debrid) since 14:02". Not a sentence
-            # on its own.
-            " " + _("since {when}").format(when=_discord_relative(started))
-            if started
-            else ""
-        )
-        return f"🛠️ **{name}**{when}\n-# {reason}"
+        if started:
+            # TRANSLATORS: Tail of a line naming a service: "SIMKL · in maintenance since 14:02".
+            state = _("in maintenance since {when}").format(when=_discord_relative(started))
+        else:
+            # TRANSLATORS: Tail of a line naming a service: "SIMKL · in maintenance".
+            state = _("in maintenance")
+        return f"{self.get_state_emoji('MAINTENANCE')} **{name}** · {state}\n-# {reason}"
 
     def unstable_count(self, data: StatusData) -> int:
         """Services that are answering but still under a recovery hold.
@@ -518,33 +574,97 @@ class UptimeCog(commands.Cog):
         return sorted(down, key=lambda s: str(s.get("downSince") or "9999"))
 
     def outage_line(
-        self, service: StatusData, translate: "Translator | None" = None
+        self,
+        service: StatusData,
+        translate: "Translator | None" = None,
+        healthy: str | None = None,
+    ) -> str:
+        """One broken service: what it is doing, for how long, and why."""
+        _ = translate or translator_for(None)
+        name = str(service.get("name") or _("Unknown Service"))
+        group = self.display_group(str(service.get("group") or DEFAULT_GROUP), _)
+        last = service.get("last") or {}
+        since = str(service.get("downSince") or "")
+        seconds = seconds_between(since) if since else None
+        if status_api.service_recovering(service):
+            detail = [
+                group,
+                # TRANSLATORS: A service that answered again and is being watched before it
+                # counts as up.
+                _("answering again, held until stable"),
+            ]
+            if seconds is not None:
+                # TRANSLATORS: How long a recovering service had been down.
+                detail.append(_("was down {duration}").format(duration=duration_text(seconds, _)))
+            return (
+                f"{self.get_state_emoji('RECOVERING', healthy)} **{name}** · "
+                # TRANSLATORS: Tail of a line naming a service that is answering again.
+                + _("recovering")
+                + "\n-# " + " · ".join(detail)
+            )
+        if seconds is not None:
+            # TRANSLATORS: Tail of a line naming a service: "Torrentio · down for 35 min".
+            state = _("down for {duration}").format(duration=duration_text(seconds, _))
+        else:
+            # TRANSLATORS: Tail of a line naming a service that is not answering.
+            state = _("down")
+        cause = plain_cause(last.get("error"), _)
+        if not cause and last.get("status"):
+            cause = _("HTTP {status}").format(status=last["status"])
+        detail = " · ".join(part for part in (group, cause) if part)
+        return f"{self.get_state_emoji('DOWN', healthy)} **{name}** · {state}\n-# {detail}"
+
+    def degraded_line(
+        self,
+        service: StatusData,
+        translate: "Translator | None" = None,
+        healthy: str | None = None,
     ) -> str:
         _ = translate or translator_for(None)
         name = str(service.get("name") or _("Unknown Service"))
         group = self.display_group(str(service.get("group") or DEFAULT_GROUP), _)
-        since = str(service.get("downSince") or "")
-        when = (
-            " " + _("since {when}").format(when=_discord_relative(since))
-            if since
-            else ""
+        last = service.get("last") or {}
+        since = str(service.get("lastStateChangeAt") or "")
+        seconds = seconds_between(since) if since else None
+        if seconds is not None:
+            # TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
+            state = _("slow for {duration}").format(duration=duration_text(seconds, _))
+        else:
+            # TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
+            state = _("slow")
+        cause = str(last.get("degradedReason") or "") or plain_cause(last.get("error"), _)
+        detail = " · ".join(part for part in (group, cause[:200]) if part)
+        return f"{self.get_state_emoji('DEGRADED', healthy)} **{name}** · {state}\n-# {detail}"
+
+    def outage_row(
+        self,
+        service: StatusData,
+        healthy: str | None = None,
+        translate: "Translator | None" = None,
+    ) -> DetailRow:
+        return DetailRow(
+            self.outage_line(service, translate, healthy), str(service.get("id") or "")
         )
-        if status_api.service_recovering(service):
-            held = (
-                # TRANSLATORS: Tail of a recovering service's line, giving when it first went
-                # down.
-                " · " + _("down since {when}").format(when=_discord_relative(since))
-                if since
-                else ""
-            )
-            return (
-                f"🟡 **{name}** ({group}) · "
-                # TRANSLATORS: Middle of a line about a service that answered again and is being
-                # watched before it counts as up.
-                + _("responding again, held until stable")
-                + held
-            )
-        return f"🔴 **{name}** ({group}){when}"
+
+    def problem_rows(
+        self,
+        data: StatusData,
+        healthy: str | None = None,
+        translate: "Translator | None" = None,
+    ) -> list[DetailRow]:
+        """What is broken, worst first: down, then recovering, then slow."""
+        outages = self.active_outages(data)
+        recovering = [s for s in outages if status_api.service_recovering(s)]
+        down = [s for s in outages if not status_api.service_recovering(s)]
+        rows = [self.outage_row(s, healthy, translate) for s in (*down, *recovering)]
+        named = {id(s) for s in outages}
+        for service in self.visible_services(data):
+            if id(service) in named or status_api.display_state(service) != "DEGRADED":
+                continue
+            rows.append(DetailRow(
+                self.degraded_line(service, translate, healthy), str(service.get("id") or "")
+            ))
+        return rows
 
     def recovering_services(self, data: StatusData) -> list[StatusData]:
         return [s for s in self.active_outages(data) if status_api.service_recovering(s)]
@@ -590,19 +710,23 @@ class UptimeCog(commands.Cog):
         return None
 
     def get_state_emoji(self, state: str, healthy: str | None = None) -> str:
-        healthy = healthy or self.bot.config.STATUS_EMOJI
-        if healthy.isdigit():
-            healthy = f"<:emoji:{healthy}>"
-        if state == "DOWN":
-            return "🔴"
-        # utils.js:651 renders a recovering service as degraded. It is answering.
-        if state in ("DEGRADED", "RECOVERING"):
-            return "🟡"
-        if state == "MAINTENANCE":
-            return "🛠️"
-        if state == "UNKNOWN":
-            return "⚪"
-        return healthy
+        """A chosen healthy emoji wins, then the kit's app emoji, then unicode."""
+        state = str(state).upper()
+        if state not in FALLBACK_EMOJI:
+            if healthy:
+                return f"<:emoji:{healthy}>" if healthy.isdigit() else healthy
+            state = "UP"
+        drawn = kit_for(getattr(self, "bot", None)).inline(STATE_EMOJI_NAMES[state])
+        if state != "UP":
+            return drawn or FALLBACK_EMOJI[state]
+        chosen = drawn or self.bot.config.STATUS_EMOJI
+        return f"<:emoji:{chosen}>" if chosen.isdigit() else chosen
+
+    def incident_markers(self, healthy: str | None = None) -> dict[str, str]:
+        return {
+            "open": self.get_state_emoji("DOWN", healthy),
+            "close": self.get_state_emoji("UP", healthy),
+        }
 
     def get_status_text(
         self,
@@ -611,7 +735,30 @@ class UptimeCog(commands.Cog):
         data: StatusData | None = None,
         translate: "Translator | None" = None,
     ) -> str:
+        """The headline with its state emoji in front."""
+        state, sentence = self.status_headline(services, data, translate)
+        return f"{self.get_state_emoji(state, healthy)} {sentence}"
+
+    def status_headline(
+        self,
+        services: list[StatusData],
+        data: StatusData | None = None,
+        translate: "Translator | None" = None,
+    ) -> tuple[str, str]:
+        """The board's state and its headline sentence."""
         _ = translate or translator_for(None)
+        down = [
+            service for service in services
+            if status_api.service_state(service) == "DOWN"
+            and not self.is_unstable(service)
+            and not status_api.service_recovering(service)
+        ]
+        # One service down is named: that is the question a reader arrives with.
+        single = (
+            # TRANSLATORS: Headline. {name} is a service name.
+            _("{name} is down").format(name=down[0].get("name") or _("Unknown Service"))
+            if len(down) == 1 else None
+        )
         # The page publishes its verdict and why. Reading it is the only way the
         # two boards say the same thing: counting states cannot reproduce a rule
         # built on core services, critical services and group ratios.
@@ -620,28 +767,22 @@ class UptimeCog(commands.Cog):
             reason = verdict["reason"]
             sentence = reason[:1].upper() + reason[1:] if reason else ""
             if verdict["state"] == "DOWN":
-                # TRANSLATORS: Headline across the top of the board when the status page gave no
-                # wording of its own.
-                return f"🔴 {sentence}" if sentence else "🔴 " + _("Services Down")
+                # TRANSLATORS: Headline when the status page gave no wording of its own.
+                return "DOWN", single or sentence or _("Services down")
             if verdict["state"] == "DEGRADED":
-                # TRANSLATORS: Headline across the top of the board. Working, but not properly.
-                return f"🟡 {sentence}" if sentence else "🟡 " + _("Services Degraded")
+                # TRANSLATORS: Headline. Working, but not properly.
+                return "DEGRADED", sentence or _("Services degraded")
             if verdict["state"] == "UP":
                 # A verdict of UP with services down is still UP, and the page
                 # stopped calling that an all-clear. Saying it here anyway would
                 # put the two boards back into disagreement.
                 headline = verdict.get("headline") or ALL_CLEAR
                 if headline == ALL_CLEAR:
-                    return (
-                        f"{self.get_state_emoji('UP', healthy)} "
-                        # TRANSLATORS: Headline across the top of the board when everything is
-                        # working.
-                        + _("All Systems Operational")
-                    )
-                # Green is read before the words are, and these words are not
+                    # TRANSLATORS: Headline when everything is working.
+                    return "UP", _("All systems operational")
+                # Amber is read before the words are, and these words are not
                 # the all-clear.
-                amber = self.get_state_emoji("DEGRADED", healthy)
-                return f"{amber} {headline} · {sentence}" if sentence else f"{amber} {headline}"
+                return "DEGRADED", f"{headline} · {sentence}" if sentence else headline
 
         # Counted the same way as the headline numbers, so the sentence and the
         # figures beneath it cannot disagree about how many are down.
@@ -652,31 +793,61 @@ class UptimeCog(commands.Cog):
                 and not self.is_unstable(service)
             )
 
-        down_count = count("DOWN")
-        degraded_count = count("DEGRADED")
-        maintenance_count = count("MAINTENANCE")
+        # A recovering service answers, so it is not counted as down here.
+        down_count = len(down)
+        recovering_count = sum(
+            1 for service in services if status_api.service_recovering(service)
+        )
         unstable_count = sum(1 for service in services if self.is_unstable(service))
         if down_count > 0:
-            # TRANSLATORS: Headline across the top of the board, counting the services that are
-            # down.
-            return "🔴 " + _.ngettext(
-                "{n} Service Down", "{n} Services Down", down_count
+            if single:
+                return "DOWN", single
+            # TRANSLATORS: Headline counting the services that are down.
+            return "DOWN", _.ngettext(
+                "{n} service is down", "{n} services are down", down_count
             ).format(n=down_count)
+        if recovering_count > 0:
+            # TRANSLATORS: Headline counting services that answered again and are watched
+            # before they count as up.
+            return "DEGRADED", _.ngettext(
+                "{n} service is recovering", "{n} services are recovering", recovering_count
+            ).format(n=recovering_count)
         if unstable_count > 0:
             # TRANSLATORS: Headline counting services that keep changing between up and down.
-            return f"{UNSTABLE_EMOJI} " + _.ngettext(
-                "{n} Service Unstable", "{n} Services Unstable", unstable_count
+            return "DEGRADED", _.ngettext(
+                "{n} service is unstable", "{n} services are unstable", unstable_count
             ).format(n=unstable_count)
-        if degraded_count > 0:
-            return "🟡 " + _("Services Degraded")
-        if maintenance_count > 0:
-            # TRANSLATORS: Headline across the top of the board. Planned work, not a fault.
-            return "🛠️ " + _("Under Maintenance")
-        return f"{self.get_state_emoji('UP', healthy)} " + _("All Systems Operational")
+        if count("DEGRADED") > 0:
+            return "DEGRADED", _("Services degraded")
+        if count("MAINTENANCE") > 0:
+            # TRANSLATORS: Headline. Planned work, not a fault.
+            return "MAINTENANCE", _("Under maintenance")
+        return "UP", _("All systems operational")
 
-    def get_uptime_bar(self, percent: float) -> str:
-        filled = max(0, min(10, round(percent / 10)))
-        return "█" * filled + "░" * (10 - filled)
+    def board_counts(
+        self, data: StatusData, translate: "Translator | None" = None
+    ) -> list[str]:
+        """The counts in the board's small print: "117 up · 2 degraded · 1 down"."""
+        _ = translate or translator_for(None)
+        up, down, degraded, unstable = self.headline_counts(data)
+        if not (down or degraded or unstable):
+            total = len(self.visible_services(data))
+            # TRANSLATORS: Small print under the headline: "120 services".
+            return [_.ngettext("{n} service", "{n} services", total).format(n=total)]
+        # TRANSLATORS: Part of the counts in small print: "117 up".
+        parts = [_("{n} up").format(n=up)]
+        if degraded:
+            # TRANSLATORS: Part of the counts in small print: "2 degraded".
+            parts.append(_("{n} degraded").format(n=degraded))
+        if down:
+            # TRANSLATORS: Part of the counts in small print: "1 down".
+            parts.append(_("{n} down").format(n=down))
+        if unstable:
+            # TRANSLATORS: Part of the counts in small print: "1 unstable".
+            parts.append(_("{n} unstable").format(n=unstable))
+        return parts
+
+
 
     def service_key(self, service: StatusData) -> str:
         group_name = str(service.get("group") or DEFAULT_GROUP).strip()
@@ -780,29 +951,19 @@ class UptimeCog(commands.Cog):
             if status_api.service_state(item) == "UP"
         )
         group_total = len(services)
-        affected = group_total - group_up
-        # No uptime figure here on purpose: the page owns the group average.
-        # Publish it if this row ever needs one.
         # One bad service in a healthy group is degraded, not down. The page
         # publishes which; without it, any affected service reads red.
         if published_state:
-            group_emoji = (
-                self.get_state_emoji("UP", healthy) if published_state == "UP"
-                else self.get_state_emoji(published_state, healthy)
+            group_emoji = self.get_state_emoji(published_state, healthy)
+        else:
+            group_emoji = self.get_state_emoji(
+                "UP" if group_up == group_total else "DOWN", healthy
             )
-        else:
-            group_emoji = self.get_state_emoji("UP", healthy) if affected == 0 else "🔴"
-        if affected == 0:
-            # TRANSLATORS: Follows a count in a group's summary line: "3/3, operational".
-            status_text = _("operational")
-        else:
-            # TRANSLATORS: Tail of a group's summary line: "3/4, problem with 1 service".
-            status_text = _.ngettext(
-                "{n} service affected", "{n} services affected", affected
-            ).format(n=affected)
         if any(item.get("requiresAuth") for item in services):
             name = f"{name} 🔒"
-        return f"{group_emoji} **{name}** · {group_up}/{group_total}, {status_text}"
+        # TRANSLATORS: A group's summary: "42 of 42 up".
+        counts = _("{up} of {total} up").format(up=group_up, total=group_total)
+        return f"{group_emoji} **{name}** · {counts}"
 
     def _detail_lines(
         self,
@@ -812,6 +973,7 @@ class UptimeCog(commands.Cog):
         page_url: str | None = None,
         translate: "Translator | None" = None,
     ) -> list[str]:
+        """One service per entry: state and latency, then its 30-day uptime."""
         _ = translate or translator_for(None)
         lines: list[str] = []
         if has_auth:
@@ -819,26 +981,34 @@ class UptimeCog(commands.Cog):
                 _("Some services are behind authentication and marked with a lock.")
             )
         for service in services:
-            last = service.get("last", {})
+            last = service.get("last") or {}
             state = status_api.display_state(service)
             latency = int(last.get("latency") or 0)
-            uptime_percent = float(service.get("uptimePercent") or 0)
             url = str(service.get("url") or page_url or self.bot.config.STATUS_PAGE_URL)
             name = str(service.get("name") or _("Unknown Service"))
             if service.get("requiresAuth"):
                 name = f"{name} 🔒"
-            uptime_bar = self.get_uptime_bar(uptime_percent)
-            lines.append(
-                f"{self.get_state_emoji(state, healthy)} **[{name}]({url})**: "
-                f"{_state_word(state, _)} ({latency}ms)\n"
-                f"{uptime_bar} "
-                # The sign trails the placeholder rather than following it with a
-                # space: "% u" reads as a printf conversion and the compile then
-                # rejects every translation whose next character differs.
-                + _("uptime {percent}%").format(percent=_.decimal(uptime_percent))
-            )
+            facts = [] if state == "UP" else [_state_word(state, _)]
+            if latency and state in ("UP", "DEGRADED"):
+                facts.append(_("{ms} ms").format(ms=latency))
+            head = f"{self.get_state_emoji(state, healthy)} **[{name}]({url})**"
+            if facts:
+                head += " · " + " · ".join(facts)
+            windows = service.get("uptimeWindows") or {}
+            if windows.get("d30") is not None:
+                percent = float(windows["d30"])
+                shown = _.decimal(100, 0) if percent >= 100 else _.decimal(percent, 2)
+                # TRANSLATORS: Small print under a service. {percent} is a number; the sign
+                # follows it.
+                uptime = _("{percent}% over 30 days").format(percent=shown)
+            else:
+                # The sign trails the placeholder rather than following it with
+                # a space: "% u" reads as a printf conversion.
+                uptime = _("uptime {percent}%").format(
+                    percent=_.decimal(float(service.get("uptimePercent") or 0))
+                )
+            lines.append(f"{head}\n-# {uptime}")
         return lines
-
 
     async def process_status_alerts(self, data: StatusData) -> int:
         """Announce what the page says has changed since we last looked.
@@ -908,13 +1078,14 @@ class UptimeCog(commands.Cog):
             guild_id = str(item.get("guild_id"))
             settings = await self.guild_render_settings(guild_id)
             live_url = await self.panel_jump_url(guild_id, "outages")
-            translate = translator_for(await self.guild_locale(guild_id))
-            for kind, heading, lines in build_page_incident_messages(plan, translate):
-                accent = 0xD90429 if kind == "open" else 0x2A9D8F
+            markers = self.incident_markers(settings.get("healthy"))
+            for kind, heading, lines in build_page_incident_messages(
+                plan, settings.get("translate"), markers
+            ):
                 attempted.add(kind)
                 try:
                     await channel.send(
-                        view=PanelLayout(self, heading, lines, accent, live_url=live_url, **settings)
+                        view=AlertLayout(self, kind, heading, lines, live_url=live_url, **settings)
                     )
                     sent += 1
                     delivered.add(kind)
@@ -1202,40 +1373,140 @@ class UptimeCog(commands.Cog):
             data = await self.fetch_status()
             if data:
                 self.last_status = data
-        _ = await self.guild_translator(guild_id)
+        settings = await self.guild_render_settings(guild_id)
+        _ = settings["translate"]
         if not data:
-            await send_error(_("I could not fetch status data right now."))
+            await send_error(self.feed_error_notice(settings))
             return
         if not self.group_services(data):
-            await send_error(_("No services were found."))
+            await send_error(self.notice(_("No services were found."), settings, warn=True))
             return
-        layout = StatusLayout(
-            self, data, **await self.guild_render_settings(guild_id)
+        await send_view(StatusLayout(self, data, **settings))
+
+    def notice(
+        self,
+        text: str,
+        settings: dict[str, Any],
+        *,
+        warn: bool = False,
+        detail: str | None = None,
+    ) -> NoticeLayout:
+        """A short private reply in the kit's small container."""
+        return NoticeLayout(
+            text,
+            detail,
+            warn=warn,
+            marker=self.get_state_emoji("DEGRADED") if warn else None,
+            **settings,
         )
-        await send_view(layout)
+
+    def feed_error_notice(self, settings: dict[str, Any]) -> NoticeLayout:
+        _ = settings["translate"]
+        return NoticeLayout(
+            # TRANSLATORS: Reply when the status data could not be fetched.
+            _("Can’t reach the status feed right now."),
+            _("Try again in a minute, or check the status page."),
+            warn=True,
+            marker=self.get_state_emoji("DEGRADED"),
+            page_link=True,
+            **settings,
+        )
+
+    async def _reply(
+        self, interaction: discord.Interaction, view: discord.ui.LayoutView
+    ) -> None:
+        """Answer privately, whether or not the interaction was deferred."""
+        if interaction.response.is_done():
+            await interaction.followup.send(view=view, ephemeral=True)
+        else:
+            await interaction.response.send_message(view=view, ephemeral=True)
+
+    async def open_host_detail(
+        self, interaction: discord.Interaction, service_id: str
+    ) -> None:
+        """One service's detail view, privately, for a Details button."""
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        detail = await self.fetch_service_detail(service_id)
+        if detail is None:
+            data = await self._status_data()
+            detail = self.find_service(data, service_id) if data else None
+        if detail is None:
+            log.warning(
+                "A Details button named a service the status page did not return: %s",
+                service_id,
+            )
+            await self._reply(interaction, self.feed_error_notice(settings))
+            return
+        await interaction.followup.send(
+            view=HostLayout(self, detail, **settings), ephemeral=True
+        )
+
+    async def cog_app_command_error(
+        self, interaction: discord.Interaction, error: app_commands.AppCommandError
+    ) -> None:
+        """A real answer when a check stops a command, rather than Discord's timeout."""
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
+        if isinstance(error, app_commands.CommandOnCooldown):
+            seconds = max(1, round(error.retry_after))
+            view = self.notice(
+                # TRANSLATORS: Reply when a command was used again too soon.
+                _("Slow down a moment."),
+                settings,
+                warn=True,
+                # TRANSLATORS: {seconds} is a whole number of seconds.
+                detail=_("Try again in {seconds} s.").format(seconds=seconds),
+            )
+        elif isinstance(error, app_commands.CheckFailure):
+            command = interaction.command.qualified_name if interaction.command else ""
+            view = self.notice(
+                # TRANSLATORS: Reply when someone without the permission runs a manager command.
+                # Manage Server is Discord's own name for the permission.
+                _("You need Manage Server to do that."),
+                settings,
+                warn=True,
+                # TRANSLATORS: {command} is a slash command such as /tracker setup.
+                detail=_("Ask a server admin to run {command}.").format(command=f"`/{command}`")
+                if command else None,
+            )
+        else:
+            log.error("A command failed: %s", error, exc_info=error)
+            view = self.notice(
+                # TRANSLATORS: Reply when a command failed for a reason the member cannot fix.
+                _("Something went wrong."),
+                settings,
+                warn=True,
+                detail=_("Try again in a minute."),
+            )
+        try:
+            await self._reply(interaction, view)
+        except discord.HTTPException as exc:
+            log.warning("Could not answer a failed command: %s", exc)
 
     @tracker.command(name="setup", description=_L("Create a live uptime tracker message"))
     @can_manage_guild()
     async def setup_tracker(self, interaction: discord.Interaction) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or not isinstance(
             interaction.channel,
             TRACKER_CHANNEL_TYPES,
         ):
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         await interaction.response.defer(ephemeral=True)
         data = await self.fetch_status()
         if not data or self.bot.db is None:
-            await interaction.followup.send(
-                _("I could not fetch status data right now."),
-                ephemeral=True,
-            )
+            await self._reply(interaction, self.feed_error_notice(settings))
             return
-        settings = await self.guild_render_settings(interaction.guild_id)
         layout = StatusLayout(self, data, **settings)
         message = await interaction.channel.send(view=layout)
         await self.bot.db.upsert_tracked_message(
@@ -1243,9 +1514,12 @@ class UptimeCog(commands.Cog):
             str(interaction.channel_id),
             str(message.id),
         )
-        await interaction.followup.send(
-            _("Uptime tracker message created. It will refresh automatically."),
-            ephemeral=True,
+        await self._reply(
+            interaction,
+            self.notice(
+                _("Uptime tracker message created. It will refresh automatically."),
+                settings,
+            ),
         )
 
     @tracker.command(name="refresh", description=_L("Refresh all live uptime tracker messages"))
@@ -1253,43 +1527,58 @@ class UptimeCog(commands.Cog):
     @can_manage_guild()
     async def refresh_tracker(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
+        settings = await self.guild_render_settings(interaction.guild_id)
         count, alerts_sent = await self.run_status_cycle()
-        await interaction.followup.send(
-            self.refresh_result_text(count, alerts_sent),
-            ephemeral=True,
-        )
+        text = self.refresh_result_text(count, alerts_sent, settings["translate"])
+        await self._reply(interaction, self.notice(text, settings))
 
     @tracker.command(name="alerts", description=_L("Send status alerts to this channel"))
     @can_manage_guild()
     async def setup_alerts(self, interaction: discord.Interaction) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or not interaction.channel or self.bot.db is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         channel_id = interaction.channel_id
         if channel_id is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         channel = await self.resolve_tracker_channel(channel_id)
         if channel is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         await self.bot.db.upsert_alert_channel(
             str(interaction.guild_id),
             str(channel_id),
         )
-        await interaction.response.send_message(
-            _("Status alerts will be sent to this channel."),
-            ephemeral=True,
+        await self._reply(
+            interaction,
+            self.notice(
+                _("Status alerts will be sent to this channel."),
+                settings,
+            ),
         )
 
     async def _status_data(self) -> StatusData | None:
@@ -1358,22 +1647,23 @@ class UptimeCog(commands.Cog):
         host: str | None = None,
         state: app_commands.Choice[str] | None = None,
     ) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         await interaction.response.defer(ephemeral=True)
         data = await self._status_data()
         if not data:
-            await interaction.followup.send(
-                _("I could not fetch status data right now."),
-                ephemeral=True,
-            )
+            await self._reply(interaction, self.feed_error_notice(settings))
             return
-        settings = await self.guild_render_settings(interaction.guild_id)
         if host:
             service = self.find_service(data, host)
             if service is None:
-                await interaction.followup.send(
-                    _("I could not find a service called {name}.").format(name=host),
-                    ephemeral=True,
+                await self._reply(
+                    interaction,
+                    self.notice(
+                        _("I could not find a service called {name}.").format(name=host),
+                        settings,
+                        warn=True,
+                    ),
                 )
                 return
             detail = await self.fetch_service_detail(str(service["id"]))
@@ -1381,9 +1671,13 @@ class UptimeCog(commands.Cog):
             await interaction.followup.send(view=layout, ephemeral=True)
             return
         if group and group not in self.group_services(data):
-            await interaction.followup.send(
-                _("I could not find a group called {name}.").format(name=group),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("I could not find a group called {name}.").format(name=group),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         await interaction.followup.send(
@@ -1400,34 +1694,50 @@ class UptimeCog(commands.Cog):
     @tracker.command(name="settings", description=_L("Show this server's tracker settings"))
     @can_manage_guild()
     async def show_settings(self, interaction: discord.Interaction) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         row = await self.bot.db.get_guild_settings(str(interaction.guild_id)) or {}
-        lines = []
+        # TRANSLATORS: Heading of the reply listing this server's tracker settings.
+        lines = ["### " + _("Tracker settings")]
         for field in GUILD_SETTING_FIELDS:
             label = _(_SETTING_LABELS[field])
             override = row.get(field)
-            default = getattr(self.bot.config, _SETTING_DEFAULTS[field])
-            if override is None:
-                lines.append(
-                    f"**{label}**: "
-                    # TRANSLATORS: Shown beside a setting nobody has changed. {value} is the
-                    # inherited value.
-                    + _("{value} (default)").format(value=default)
-                )
-            else:
-                lines.append(f"**{label}**: {override}")
-        await interaction.response.send_message(
-            "\n".join(lines)
-            + "\n\n"
-            + _("Change one with `/tracker set`."),
-            ephemeral=True,
-        )
+            if override is not None:
+                lines.append(f"**{label}** · {override}")
+                continue
+            lines.append(
+                f"**{label}** · "
+                # TRANSLATORS: Shown beside a setting nobody has changed. {value} is the
+                # inherited value.
+                + _("{value} · default").format(value=self._default_setting_text(field, _))
+            )
+        lines.append("-# " + _("Change one with `/tracker set`."))
+        await self._reply(interaction, self.notice("\n".join(lines), settings))
+
+    def _default_setting_text(self, field: str, translate: Translator) -> str:
+        """What an unchanged setting resolves to, as a reader would recognise it."""
+        if field == "status_emoji":
+            return self.get_state_emoji(
+                "UP", getattr(self.bot.config, "STATUS_EMOJI_OVERRIDE", None)
+            )
+        default = getattr(self.bot.config, _SETTING_DEFAULTS[field])
+        if field == "locale" and not default:
+            _ = translate
+            # TRANSLATORS: The language setting when nobody chose one: the server's own is used.
+            return _("follows the server")
+        if field == "status_page_url":
+            return urlparse(str(default)).netloc or str(default)
+        return str(default)
 
     @tracker.command(name="set", description=_L("Change a tracker setting for this server"))
     @app_commands.describe(
@@ -1448,11 +1758,16 @@ class UptimeCog(commands.Cog):
         field: app_commands.Choice[str],
         value: str | None = None,
     ) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         guild_id = str(interaction.guild_id)
@@ -1461,36 +1776,42 @@ class UptimeCog(commands.Cog):
             await self.bot.db.set_guild_setting(guild_id, field.value, None)
             self.invalidate_guild_settings(guild_id)
             default = getattr(self.bot.config, _SETTING_DEFAULTS[field.value])
-            await interaction.response.send_message(
-                # TRANSLATORS: Reply after clearing a setting. {setting} is one of the setting
-                # labels.
-                _("{setting} is back to the default: {value}").format(
-                    setting=label, value=default
-                ),
-                ephemeral=True,
+            # TRANSLATORS: Reply after clearing a setting. {setting} is one of the setting
+            # labels.
+            text = _("{setting} is back to the default: {value}").format(
+                setting=label, value=default
             )
+            await self._reply(interaction, self.notice(text, settings))
             return
         cleaned, error = validate_guild_setting(field.value, value, _)
         if error:
-            await interaction.response.send_message(error, ephemeral=True)
+            await self._reply(interaction, self.notice(error, settings, warn=True))
             return
         await self.bot.db.set_guild_setting(guild_id, field.value, cleaned)
         self.invalidate_guild_settings(guild_id)
-        await interaction.response.send_message(
-            _("{setting} is now {value}. It applies from the next refresh.").format(
-                setting=label, value=cleaned
+        await self._reply(
+            interaction,
+            self.notice(
+                _("{setting} is now {value}. It applies from the next refresh.").format(
+                    setting=label, value=cleaned
+                ),
+                settings,
             ),
-            ephemeral=True,
         )
 
     @tracker.command(name="stopalerts", description=_L("Stop sending status alerts in this guild"))
     @can_manage_guild()
     async def remove_alerts(self, interaction: discord.Interaction) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         await interaction.response.defer(ephemeral=True)
@@ -1502,7 +1823,7 @@ class UptimeCog(commands.Cog):
             detail += " " + _.ngettext(
                 "{n} panel removed.", "{n} panels removed.", removed
             ).format(n=removed)
-        await interaction.followup.send(detail, ephemeral=True)
+        await self._reply(interaction, self.notice(detail, settings))
 
     @tracker.command(
         name="remove",
@@ -1510,11 +1831,16 @@ class UptimeCog(commands.Cog):
     )
     @can_manage_guild()
     async def remove_tracker(self, interaction: discord.Interaction) -> None:
-        _ = await self.guild_translator(interaction.guild_id)
+        settings = await self.guild_render_settings(interaction.guild_id)
+        _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
-            await interaction.response.send_message(
-                _("Cannot use this command here."),
-                ephemeral=True,
+            await self._reply(
+                interaction,
+                self.notice(
+                    _("Cannot use this command here."),
+                    settings,
+                    warn=True,
+                ),
             )
             return
         await interaction.response.defer(ephemeral=True)
@@ -1540,7 +1866,7 @@ class UptimeCog(commands.Cog):
             detail += " " + _(
                 "The board itself could not be deleted and is now stale."
             )
-        await interaction.followup.send(detail, ephemeral=True)
+        await self._reply(interaction, self.notice(detail, settings))
 
     # Read-only and ephemeral, so it sits beside /uptime rather than inside the
     # manager-gated group: an outage is what an ordinary member wants to look up.
@@ -1561,12 +1887,19 @@ class UptimeCog(commands.Cog):
     @app_commands.checks.cooldown(1, 10.0, key=lambda i: i.guild_id)
     async def incidents_slash(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True)
+        settings = await self.guild_render_settings(
+            str(interaction.guild_id) if interaction.guild_id else None
+        )
+        rows = await self.fetch_incidents()
         layout = IncidentHistoryLayout(
             self,
-            format_page_incidents(await self.fetch_incidents()),
-            **await self.guild_render_settings(
-                str(interaction.guild_id) if interaction.guild_id else None
+            format_page_incidents(
+                rows,
+                translate=settings["translate"],
+                markers=self.incident_markers(settings["healthy"]),
             ),
+            note=incident_history_note(rows, translate=settings["translate"]),
+            **settings,
         )
         await interaction.followup.send(view=layout, ephemeral=True)
 
@@ -1575,7 +1908,7 @@ class UptimeCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         await self.send_uptime_response(
             lambda view: interaction.followup.send(view=view, ephemeral=True),
-            lambda text: interaction.followup.send(text, ephemeral=True),
+            lambda view: interaction.followup.send(view=view, ephemeral=True),
             guild_id=interaction.guild_id,
         )
 

@@ -66,13 +66,13 @@ def test_a_degraded_verdict_reads_as_degraded() -> None:
 def test_an_up_verdict_keeps_the_operational_wording() -> None:
     data = {**DATA, "overall": {"state": "UP", "reason": "all services are responding"}}
     text = _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data))
-    assert text == "🟢 All Systems Operational"
+    assert text == "🟢 All systems operational"
 
 
 def test_a_payload_without_a_verdict_falls_back_to_counting() -> None:
     data = {"services": DATA["services"]}
     text = _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data))
-    assert text == "🔴 2 Services Down", "the fallback stopped working"
+    assert text == "🔴 2 services are down", "the fallback stopped working"
 
 
 def test_sections_follow_the_published_order() -> None:
@@ -129,7 +129,7 @@ def test_an_up_verdict_with_services_down_is_not_an_all_clear() -> None:
         },
     }
     text = _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data))
-    assert "All Systems Operational" not in text, text
+    assert "operational" not in text.casefold(), text
     assert text.startswith("🟡"), text
     assert "Partial Disruption" in text
     assert "2 services not responding" in text
@@ -144,9 +144,9 @@ def test_a_clean_estate_still_reads_as_the_all_clear() -> None:
             "headline": "All Systems Operational",
         },
     }
-    assert _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data)) == "🟢 All Systems Operational"
+    assert _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data)) == "🟢 All systems operational"
 
 
 def test_a_payload_without_a_headline_keeps_the_old_wording() -> None:
     data = {**DATA, "overall": {"state": "UP", "reason": "all services are responding"}}
-    assert _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data)) == "🟢 All Systems Operational"
+    assert _cog().get_status_text(cast(Any, data["services"]), "🟢", cast(Any, data)) == "🟢 All systems operational"

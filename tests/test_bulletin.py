@@ -79,8 +79,8 @@ def test_no_affected_services_omits_the_line() -> None:
     assert "Affects" not in body
 
 
-# It goes above what the board derives, because a state cannot say it.
-def test_the_bulletin_is_the_first_thing_on_the_board() -> None:
+# The outage comes first, then the operator's note, then the group summary.
+def test_the_bulletin_sits_between_the_outages_and_the_groups() -> None:
     data = json.load(open(FIXTURES / "status.json"))
     data["bulletin"] = _bulletin()
     body = "\n".join(
@@ -88,8 +88,10 @@ def test_the_bulletin_is_the_first_thing_on_the_board() -> None:
     )
     lines = [l for l in body.split("\n") if l.strip()]
     position = next(i for i, l in enumerate(lines) if "discontinued" in l)
-    outages = next(i for i, l in enumerate(lines) if "Active outages" in l)
-    assert position < outages, "the bulletin sat below the derived sections"
+    outage = next(i for i, l in enumerate(lines) if "**TMDB (ElfHosted)** · down" in l)
+    groups = next(i for i, l in enumerate(lines) if " of " in l and " up" in l)
+    assert outage < position < groups
+    assert "From IbbyLabs" in body
 
 
 def test_a_board_with_no_bulletin_is_unchanged() -> None:

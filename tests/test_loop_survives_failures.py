@@ -65,11 +65,12 @@ def _alert_cog(db, rows, channel):
     cast(Any, cog).guild_locale = guild_locale
     cast(Any, cog).active_outages = lambda _data: [r for r in rows if r["closed_at"] is None]
     cast(Any, cog).visible_services = lambda _data: [{"id": "", "name": r["name"]} for r in rows]
+    cast(Any, cog).incident_markers = lambda _healthy=None: {"open": "🔴", "close": "🟢"}
     return cog
 
 
 def test_an_alert_that_failed_to_send_is_retried_next_cycle(monkeypatch) -> None:
-    monkeypatch.setattr(uptime, "PanelLayout", lambda *a, **k: object())
+    monkeypatch.setattr(uptime, "AlertLayout", lambda *a, **k: object())
 
     async def run():
         db, path = await _fresh()
