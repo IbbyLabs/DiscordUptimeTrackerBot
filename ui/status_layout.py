@@ -165,7 +165,7 @@ class GroupSelect(ui.Select["StatusLayout"]):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         data = self.cog.last_status or await self.cog.fetch_status()
-        settings = await self.cog.guild_render_settings(interaction.guild_id)
+        settings = await self.cog.settings_or_default(interaction.guild_id)
         if not data:
             await interaction.response.send_message(
                 view=self.cog.feed_error_notice(settings), ephemeral=True
@@ -330,8 +330,8 @@ class PanelLayout(ui.LayoutView):
     """One persistent panel, kept current in the alert channel.
 
     `lines` holds text rows, `DetailRow`s that get a Details button, and `BREAK`
-    for a separator. `history` swaps Status page and Get alerts for a link to
-    the full incident list.
+    for a separator. `note` sits above them and is never trimmed. `history`
+    swaps Status page and Get alerts for a link to the full incident list.
     """
 
     def __init__(
@@ -342,6 +342,7 @@ class PanelLayout(ui.LayoutView):
         accent: int,
         *,
         history: bool = False,
+        note: str = "",
         healthy: str | None = None,
         page_url: str | None = None,
         translate: Translator | None = None,
@@ -352,6 +353,9 @@ class PanelLayout(ui.LayoutView):
         page_url = page_url or cog.bot.config.STATUS_PAGE_URL
 
         def build(keep: list[int]) -> list[ui.Item[Any]]:
+            lead: list[ui.Item[Any]] = []
+            if note:
+                lead = [ui.TextDisplay(note), *([ui.Separator()] if lines else [])]
             if history:
                 # TRANSLATORS: Link button label, opens the full list of past outages.
                 buttons = [ui.Button(label=_("All incidents"), url=incidents_url(page_url))]
@@ -360,6 +364,7 @@ class PanelLayout(ui.LayoutView):
             return [
                 ui.TextDisplay(heading),
                 ui.Separator(),
+                *lead,
                 *_rows(lines, keep[0], _),
                 ui.Separator(),
                 ui.ActionRow(*buttons),

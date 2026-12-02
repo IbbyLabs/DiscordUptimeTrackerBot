@@ -54,14 +54,14 @@ def test_a_bulletin_alone_is_enough() -> None:
     bulletin = {"title": "Provider notice", "message": "Debrid terms changed"}
     panels = _panels(_cog(bulletin=bulletin))
     assert "known_issues" in panels
-    lines = _text_rows(panels["known_issues"][2])
-    assert any("Provider notice" in line for line in lines)
-    assert any("Debrid terms changed" in line for line in lines)
+    note = panels["known_issues"].note
+    assert "Provider notice" in note and "Debrid terms changed" in note
+    assert panels["known_issues"].lines == []
 
 
 def test_a_bulletin_and_a_maintenance_both_render() -> None:
     service = {"name": "XRDB", "maintenance": {"reason": "disk swap"}}
     bulletin = {"title": "Provider notice", "message": "Debrid terms changed"}
-    lines = _text_rows(_panels(_cog(issues=[service], bulletin=bulletin))["known_issues"][2])
-    assert any("Provider notice" in line for line in lines)
-    assert any("disk swap" in line for line in lines)
+    spec = _panels(_cog(issues=[service], bulletin=bulletin))["known_issues"]
+    assert "Provider notice" in spec.note
+    assert any("disk swap" in line for line in _text_rows(spec.lines))

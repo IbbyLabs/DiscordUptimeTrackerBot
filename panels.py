@@ -9,7 +9,7 @@ from typing import Any, NamedTuple
 
 from i18n import Translator, translator_for
 from incidents import format_page_incidents, incident_history_note
-from ui.kit import BREAK, DOWN_RED, PERIWINKLE, UP_GREEN, WARN_AMBER
+from ui.kit import DOWN_RED, PERIWINKLE, UP_GREEN, WARN_AMBER
 
 OUTAGE_RED = DOWN_RED
 HEALTHY_GREEN = UP_GREEN
@@ -23,6 +23,8 @@ class PanelSpec(NamedTuple):
     lines: list[Any]
     accent: int
     history: bool = False
+    # Shown in full above the rows and never trimmed by the size fit.
+    note: str = ""
 
 
 def _checked(cog: Any, data: dict[str, Any], _: Translator) -> str | None:
@@ -108,16 +110,13 @@ def build_panel_specs(
     # Only when it has something to say. A panel reading "nothing is in
     # maintenance" is one nobody reads on the day it matters.
     if issues or bulletin:
-        lines: list[Any] = list(cog.bulletin_lines(bulletin, _)) if bulletin else []
-        if lines and issues:
-            lines.append(BREAK)
-        lines.extend(cog.known_issue_line(service, _) for service in issues)
         specs.append(
             PanelSpec(
                 "known_issues",
                 _known_issues_heading(bool(bulletin), len(issues), _),
-                lines,
+                [cog.known_issue_line(service, _) for service in issues],
                 MAINTENANCE_AMBER,
+                note="\n".join(cog.bulletin_lines(bulletin, _)) if bulletin else "",
             )
         )
     markers = cog.incident_markers(healthy)

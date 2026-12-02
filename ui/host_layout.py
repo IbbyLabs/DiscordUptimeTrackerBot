@@ -156,7 +156,7 @@ class WindowButton(ui.Button["HostLayout"]):
         view: "HostLayout" = self.view  # type: ignore[assignment]
         await interaction.response.defer()
         detail = await view.cog.fetch_service_detail(self.service_id)
-        settings = await view.cog.guild_render_settings(interaction.guild_id)
+        settings = await view.cog.settings_or_default(interaction.guild_id)
         if detail is None:
             await interaction.followup.send(
                 view=view.cog.feed_error_notice(settings), ephemeral=True

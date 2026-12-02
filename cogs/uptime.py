@@ -41,6 +41,7 @@ from ui.kit import (
     kit_for,
     percent_value,
     plain_cause,
+    safe_cut,
     seconds_between,
 )
 from ui.status_layout import (
@@ -156,7 +157,11 @@ AlertChange = dict[str, str | int | float]
 
 # How much of an operator's note the board shows, and of the services line under it.
 BULLETIN_BOARD_CHARS = 500
+BULLETIN_TITLE_CHARS = 200
 BULLETIN_AFFECTS_CHARS = 300
+AFFECTS_NAMES_SHOWN = 5
+# Name lengths tried, longest first, until the services line fits its cap.
+AFFECTS_NAME_WIDTHS = (100, 48, 32, 20, 12)
 
 def is_bot_owner():
     def predicate(interaction: discord.Interaction) -> bool:
@@ -363,6 +368,7 @@ class UptimeCog(commands.Cog):
                         spec.lines,
                         spec.accent,
                         history=spec.history,
+                        note=spec.note,
                         **settings,
                     ),
                 )
@@ -463,8 +469,8 @@ class UptimeCog(commands.Cog):
     ) -> list[str]:
         """The announcement as the Known issues panel shows it."""
         _ = translate or translator_for(None)
-        title = str(bulletin.get("title") or "").strip()
-        message = str(bulletin.get("message") or "").strip()
+        title = safe_cut(str(bulletin.get("title") or "").strip(), BULLETIN_TITLE_CHARS)
+        message = safe_cut(str(bulletin.get("message") or "").strip(), BULLETIN_BOARD_CHARS)
         # TRANSLATORS: Heading of an operator's announcement that carries no title of its own.
         head = f"{BULLETIN_MARK} **{title}**" if title else f"{BULLETIN_MARK} **{_('Notice')}**"
         lines = [head, message]
@@ -484,9 +490,16 @@ class UptimeCog(commands.Cog):
         return lines
 
     def affects_text(
-        self, bulletin: dict[str, Any], translate: "Translator | None" = None
+        self,
+        bulletin: dict[str, Any],
+        translate: "Translator | None" = None,
+        limit: int = BULLETIN_AFFECTS_CHARS,
     ) -> str:
-        """The services an announcement concerns, or "" when it names none."""
+        """The services an announcement concerns, or "" when it names none.
+
+        Names are shortened, then fewer are listed, until the line fits `limit`;
+        the count of the rest is never cut.
+        """
         _ = translate or translator_for(None)
         affected = bulletin.get("affectedServices")
         names = [
@@ -496,8 +509,21 @@ class UptimeCog(commands.Cog):
         names = [name for name in names if name]
         if not names:
             return ""
-        shown = ", ".join(names[:5])
-        extra = len(names) - 5
+        text = ""
+        for listed in range(min(len(names), AFFECTS_NAMES_SHOWN), 0, -1):
+            for width in AFFECTS_NAME_WIDTHS:
+                text = self._affects_line(names, listed, width, _)
+                if len(text) <= limit:
+                    return text
+        return text
+
+    @staticmethod
+    def _affects_line(names: list[str], listed: int, width: int, translate: Translator) -> str:
+        _ = translate
+        shown = ", ".join(
+            name if len(name) <= width else name[: width - 1] + "…" for name in names[:listed]
+        )
+        extra = len(names) - listed
         if extra > 0:
             # TRANSLATORS: Line under an announcement. {names} is a comma-separated list of
             # service names.
@@ -528,14 +554,9 @@ class UptimeCog(commands.Cog):
         title = str(bulletin.get("title") or "").strip()
         message = str(bulletin.get("message") or "").strip()
         note = "\n".join(part for part in (head, f"**{title}**" if title else "", message) if part)
-        if len(note) > limit:
-            note = note[: limit - 1] + "…"
+        note = safe_cut(note, limit)
         affects = self.affects_text(bulletin, _)
-        if affects:
-            if len(affects) > BULLETIN_AFFECTS_CHARS:
-                affects = affects[: BULLETIN_AFFECTS_CHARS - 1] + "…"
-            note += f"\n-# {affects}"
-        return note
+        return f"{note}\n-# {affects}" if affects else note
 
     def known_issues(self, data: StatusData) -> list[StatusData]:
         """Services deliberately taken offline, with the reason given.

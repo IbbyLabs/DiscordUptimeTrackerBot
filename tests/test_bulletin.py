@@ -146,3 +146,36 @@ def test_a_full_note_and_a_mass_outage_still_fit() -> None:
     assert len(tuple(view.walk_children())) <= 40
     view.to_components()
     assert "-# Affects " in _board_body(data)
+
+
+def test_long_names_are_shortened_so_the_count_survives() -> None:
+    names = [{"id": f"s{i}", "name": f"{i} " + "N" * 150} for i in range(12)]
+    line = _cog().affects_text(_bulletin(affectedServices=names))
+    assert len(line) <= 300
+    assert line.endswith(" more")
+    count = int(line.rsplit(" and ", 1)[1].split(" ")[0])
+    listed = line.split("Affects ", 1)[1].rsplit(" and ", 1)[0].count(", ") + 1
+    assert listed + count == 12
+
+
+def test_the_note_cut_never_splits_markup() -> None:
+    from ui.kit import safe_cut
+
+    text = "**From IbbyLabs** · <t:1796194800:R>\nRead [the post](https://example.com/x) now"
+    for limit in range(2, len(text)):
+        cut = safe_cut(text, limit)
+        assert len(cut) <= limit
+        assert cut.count("**") % 2 == 0, cut
+        assert cut.count("[") == cut.count("](") == cut.count(")"), cut
+        assert cut.count("<t:") == cut.count(":R>"), cut
+    assert safe_cut("one two three four five", 12) == "one two…"
+
+
+def test_a_board_note_cut_keeps_its_markup_whole() -> None:
+    data = json.load(open(FIXTURES / "status.json"))
+    message = "Read " + "[the post](https://example.com/abcdef) " * 40
+    data["bulletin"] = _bulletin(message=message)
+    note = _cog().board_bulletin_text(data["bulletin"])
+    body = note.split("\n-# ")[0]
+    assert len(body) <= 500
+    assert body.count("[") == body.count("](")

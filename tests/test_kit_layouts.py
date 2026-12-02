@@ -220,8 +220,14 @@ def test_a_mass_outage_board_fits_and_counts_what_it_left_out() -> None:
     _within_limits(view)
     assert view.content_length() <= 3800
     assert len(_detail_ids(view)) == 5
-    shown = _text(view).count("· down for")
-    assert shown + _more_count(view) >= 100
+    problems = len(_cog(LONG_KIT).problem_rows(data))
+    assert problems == 100
+    # The problems' own "more" line is the one above the group lines.
+    above_groups = _text(view).split(" of ", 1)[0]
+    shown = above_groups.count("· down for")
+    more = re.findall(r"(\d+) more not shown here", above_groups)
+    assert len(more) == 1
+    assert shown + int(more[0]) == problems
 
 
 def test_a_mass_outage_panel_fits_and_counts_what_it_left_out() -> None:
@@ -634,3 +640,76 @@ def test_the_host_view_shows_both_an_error_and_a_degraded_reason() -> None:
     head = _container(HostLayout(_cog(FULL_KIT), service)).children[0]
     small = head.children[0].content.split("\n-# ", 1)[1]
     assert small.endswith("· Didn’t answer in time · High latency detected")
+
+
+def test_a_huge_note_leaves_the_maintenance_rows_and_counts_only_services() -> None:
+    cog = _cog(LONG_KIT)
+    services = [
+        _svc(f"m{i}", "MAINTENANCE", maintenance={"reason": "Scheduled work " + "r" * 60})
+        for i in range(15)
+    ]
+    data = _data(services, bulletin={"active": True, "title": "Notice", "message": "x " * 2000})
+    spec = _specs(cog, data)["known_issues"]
+    view = PanelLayout(cog, spec.heading, spec.lines, spec.accent, note=spec.note)
+    _within_limits(view)
+    body = _text(view)
+    assert "**Notice**" in body and "x x" in body
+    shown = body.count("· in maintenance")
+    more = sum(int(n) for n in re.findall(r"(\d+) more not shown here", body))
+    assert shown + more == 15
+    assert shown > 0
+
+
+class _Done(_Response):
+    def is_done(self):
+        return True
+
+    async def defer(self, **_kwargs):
+        return None
+
+
+def test_the_group_select_answers_when_settings_fail() -> None:
+    from ui.status_layout import GroupSelect
+
+    cog = _cog(FULL_KIT)
+    data = _data([_svc("a", "UP")])
+    cast(Any, cog).last_status = data
+
+    async def broken(_guild_id):
+        raise RuntimeError("database is locked")
+
+    cast(Any, cog).guild_render_settings = broken
+    select = GroupSelect(cog, data, None)
+    cast(Any, select)._values = ["Streams"]
+    interaction = _interaction()
+    asyncio.run(select.callback(cast(Any, interaction)))
+    (sent,) = interaction.response.sent
+    assert "## Streams" in _text(sent["view"])
+
+
+def test_a_window_button_answers_when_settings_fail() -> None:
+    from ui.host_layout import WindowButton
+
+    cog = _cog(FULL_KIT)
+
+    async def broken(_guild_id):
+        raise RuntimeError("database is locked")
+
+    async def detail(_service_id):
+        return _svc("tio", "UP")
+
+    cast(Any, cog).guild_render_settings = broken
+    cast(Any, cog).fetch_service_detail = detail
+    host = HostLayout(cog, _svc("tio", "UP"))
+    button = next(c for c in host.walk_children() if isinstance(c, WindowButton) and c.window == "d7")
+    edited = []
+
+    async def edit_original_response(**kwargs):
+        edited.append(kwargs)
+
+    interaction = SimpleNamespace(
+        guild_id=1, response=_Done(), edit_original_response=edit_original_response
+    )
+    asyncio.run(button.callback(cast(Any, interaction)))
+    (sent,) = edited
+    assert "## Tio is up" in _text(sent["view"])

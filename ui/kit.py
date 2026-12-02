@@ -165,6 +165,37 @@ def parse_time(value: Any) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
+_COMPLETE_MARKUP = re.compile(r"\[[^\]\n]*\]\([^)\s]*\)|<t:-?\d+(?::[tTdDfFR])?>")
+_MARKUP_OPENERS = ("[", "<t:")
+
+
+def safe_cut(text: str, limit: int) -> str:
+    """`text` cut to at most `limit` characters without splitting Discord markup.
+
+    Backs off to before an unclosed link, timestamp or bold marker, then to a
+    word boundary, and ends with an ellipsis.
+    """
+    if len(text) <= limit:
+        return text
+    cut = text[: max(0, limit - 1)]
+    closed_until = 0
+    for match in _COMPLETE_MARKUP.finditer(cut):
+        closed_until = match.end()
+    opened = max(cut.rfind(opener, closed_until) for opener in _MARKUP_OPENERS)
+    if opened >= 0:
+        cut = cut[:opened]
+    if cut.count("**") % 2:
+        cut = cut[: cut.rfind("**")]
+    space = cut.rfind(" ")
+    if space > len(cut) // 2 and not _inside_markup(cut, space):
+        cut = cut[:space]
+    return cut.rstrip() + "…"
+
+
+def _inside_markup(text: str, index: int) -> bool:
+    return any(m.start() < index < m.end() for m in _COMPLETE_MARKUP.finditer(text))
+
+
 def percent_value(value: Any) -> float | None:
     """A published percentage as a number, or None when it is missing or not one."""
     try:
