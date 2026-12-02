@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.12.3...v0.13.0) (2026-12-02)
+
+
+### Features
+
+* **emoji:** add the kit's app emoji and a script to upload them ([f977ddb](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/f977ddb0c36872ce4c25c76106dcdbd26d283f91))
+* **ui:** name the affected services under the board's operator note ([f6cc912](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/f6cc912004e99006654e52c94346e66ea712bb1a))
+* **ui:** redesign the bot's messages on the IbbyLabs kit ([95a6f0b](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/95a6f0bea645284b8ea201f5a2006f040c803297))
+
+
+### Bug Fixes
+
+* **i18n:** correct Polish check counts and Chinese affects line ([9ee4560](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/9ee4560dc3c660204bf34f4303146f015ad2e967))
+* **i18n:** translate the redesign's strings in every locale ([d9552c9](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/d9552c9ed6b859340c84b747a7fa43361f19508a))
+* **ui:** fit every message by measurement and harden Details buttons ([d7c52f9](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/d7c52f94059681f7b7a5468b1c98068be1cc24c9))
+* **ui:** keep operator notes whole and inside the size fit ([ac892b3](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/ac892b3659ee9227aa754e6956232bee8185efd2))
+* **ui:** show both a check error and a degraded reason on the host view ([ea6534c](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/ea6534c21cc12412ce91ff7f17809b0c88dfa472))
+* **ui:** tighten error replies, percent and time parsing, emoji upload ([7be05cc](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/7be05ccac9747c403854195bc3c479fc056e99fd))
+
 ## [0.12.3](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.12.2...v0.12.3) (2026-11-28)
 
 
