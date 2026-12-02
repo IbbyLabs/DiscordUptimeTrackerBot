@@ -315,17 +315,6 @@ msgstr "erişilemiyor"
 msgid "HTTP {status}"
 msgstr "HTTP {status}"
 
-#. TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
-#: cogs/uptime.py:692
-#, python-brace-format
-msgid "slow for {duration}"
-msgstr "{duration} süredir yavaş"
-
-#. TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
-#: cogs/uptime.py:695
-msgid "slow"
-msgstr "yavaş"
-
 #. TRANSLATORS: Headline when the status page gave no wording of its own.
 #: cogs/uptime.py:832
 msgid "Services down"
@@ -713,12 +702,6 @@ msgstr "Bakım"
 msgid "Unknown"
 msgstr "Bilinmiyor"
 
-#. TRANSLATORS: Headline. The service answers, but slowly or partly.
-#: ui/host_layout.py:119
-#, python-brace-format
-msgid "{name} is slow"
-msgstr "{name} yavaş"
-
 #. TRANSLATORS: Headline. The service answered again and is watched before it
 #. counts as up.
 #: ui/host_layout.py:122
@@ -988,3 +971,42 @@ msgstr "Ko-fi"
 msgid "Recent incidents"
 msgstr "Son olaylar"
 
+#, python-brace-format
+msgid "answering slowly for {duration}"
+msgstr "{duration} süredir yavaş yanıt veriyor"
+
+msgid "answering slowly"
+msgstr "yavaş yanıt veriyor"
+
+#, python-brace-format
+msgid "a little slow for {duration}"
+msgstr "{duration} süredir biraz yavaş"
+
+msgid "a little slow"
+msgstr "biraz yavaş"
+
+#, python-brace-format
+msgid "having trouble for {duration}"
+msgstr "{duration} süredir sorun yaşıyor"
+
+msgid "having trouble"
+msgstr "sorun yaşıyor"
+
+msgid "didn't answer its latest check"
+msgstr "son kontrole yanıt vermedi"
+
+#, python-brace-format
+msgid "{name} is answering slowly"
+msgstr "{name} yavaş yanıt veriyor"
+
+#, python-brace-format
+msgid "{name} is a little slow"
+msgstr "{name} biraz yavaş"
+
+#, python-brace-format
+msgid "{name} is having trouble"
+msgstr "{name} sorun yaşıyor"
+
+#, python-brace-format
+msgid "{name} didn't answer its latest check"
+msgstr "{name} son kontrole yanıt vermedi"

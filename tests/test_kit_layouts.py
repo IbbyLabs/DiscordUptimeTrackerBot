@@ -178,7 +178,7 @@ def test_an_outage_board_is_red_and_puts_each_broken_service_first() -> None:
     assert "## Rd is down" in _text(view)
     assert _detail_ids(view) == ["uptime_host:rd", "uptime_host:tio"]
     body = _text(view)
-    assert body.index("**Rd** · down for") < body.index("**Tio** · slow") < body.index("**Streams** ·")
+    assert body.index("**Rd** · down for") < body.index("**Tio** · answering slowly") < body.index("**Streams** ·")
 
 
 def test_a_degraded_board_is_amber() -> None:

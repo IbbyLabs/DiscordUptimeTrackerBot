@@ -107,16 +107,27 @@ def _state_word(state: str, translate: Translator) -> str:
     }.get(state.upper(), state.title())
 
 
-def service_headline(name: str, state: str, translate: Translator) -> str:
-    """The state as a sentence naming the service."""
+def service_headline(name: str, state: str, translate: Translator, kind: str | None = None) -> str:
+    """The state as a sentence naming the service. `kind` words a degraded one (degraded_kind)."""
     _ = translate
     state = state.upper()
     if state == "DOWN":
         # TRANSLATORS: Headline. {name} is a service name.
         return _("{name} is down").format(name=name)
     if state == "DEGRADED":
-        # TRANSLATORS: Headline. The service answers, but slowly or partly.
-        return _("{name} is slow").format(name=name)
+        if kind == "unanswered":
+            # TRANSLATORS: Headline. {name} is a service name. Its latest check got no answer.
+            return _("{name} didn't answer its latest check").format(name=name)
+        if kind == "trouble":
+            # TRANSLATORS: Headline. {name} is a service name. It works, but not properly; the
+            # reason is shown underneath.
+            return _("{name} is having trouble").format(name=name)
+        if kind == "quiet":
+            # TRANSLATORS: Headline. {name} is a service name. Slower than usual, not enough to
+            # count as a problem.
+            return _("{name} is a little slow").format(name=name)
+        # TRANSLATORS: Headline. {name} is a service name. It answers, but slowly.
+        return _("{name} is answering slowly").format(name=name)
     if state == "RECOVERING":
         # TRANSLATORS: Headline. The service answered again and is watched before it counts as up.
         return _("{name} is recovering").format(name=name)
@@ -196,7 +207,7 @@ class HostLayout(ui.LayoutView):
         service_id = str(service.get("id") or "")
 
         thumbnail = state_thumbnail(kit_for(cog.bot), state)
-        headline = service_headline(name, state, _)
+        headline = service_headline(name, state, _, status_api.degraded_kind(service))
         if not thumbnail:
             headline = f"{cog.get_state_emoji(state, healthy)} {headline}"
         children: list[ui.Item[Any]] = [

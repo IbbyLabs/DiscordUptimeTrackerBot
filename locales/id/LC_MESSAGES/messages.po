@@ -311,17 +311,6 @@ msgstr "mati"
 msgid "HTTP {status}"
 msgstr "HTTP {status}"
 
-#. TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
-#: cogs/uptime.py:692
-#, python-brace-format
-msgid "slow for {duration}"
-msgstr "lambat selama {duration}"
-
-#. TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
-#: cogs/uptime.py:695
-msgid "slow"
-msgstr "lambat"
-
 #. TRANSLATORS: Headline when the status page gave no wording of its own.
 #: cogs/uptime.py:832
 msgid "Services down"
@@ -701,12 +690,6 @@ msgstr "Pemeliharaan"
 msgid "Unknown"
 msgstr "Tidak diketahui"
 
-#. TRANSLATORS: Headline. The service answers, but slowly or partly.
-#: ui/host_layout.py:119
-#, python-brace-format
-msgid "{name} is slow"
-msgstr "{name} lambat"
-
 #. TRANSLATORS: Headline. The service answered again and is watched before it
 #. counts as up.
 #: ui/host_layout.py:122
@@ -970,3 +953,42 @@ msgstr "Ko-fi"
 msgid "Recent incidents"
 msgstr "Insiden terbaru"
 
+#, python-brace-format
+msgid "answering slowly for {duration}"
+msgstr "merespons lambat selama {duration}"
+
+msgid "answering slowly"
+msgstr "merespons lambat"
+
+#, python-brace-format
+msgid "a little slow for {duration}"
+msgstr "agak lambat selama {duration}"
+
+msgid "a little slow"
+msgstr "agak lambat"
+
+#, python-brace-format
+msgid "having trouble for {duration}"
+msgstr "bermasalah selama {duration}"
+
+msgid "having trouble"
+msgstr "bermasalah"
+
+msgid "didn't answer its latest check"
+msgstr "tidak menjawab pemeriksaan terakhir"
+
+#, python-brace-format
+msgid "{name} is answering slowly"
+msgstr "{name} merespons dengan lambat"
+
+#, python-brace-format
+msgid "{name} is a little slow"
+msgstr "{name} agak lambat"
+
+#, python-brace-format
+msgid "{name} is having trouble"
+msgstr "{name} sedang bermasalah"
+
+#, python-brace-format
+msgid "{name} didn't answer its latest check"
+msgstr "{name} tidak menjawab pemeriksaan terakhir"

@@ -6,6 +6,7 @@ to nothing rather than raising, so a refresh cycle degrades instead of dying.
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import aiohttp
@@ -60,6 +61,35 @@ def display_state(service: dict[str, Any]) -> str:
     """
 
     return str(service.get("displayState") or "").upper() or "UNKNOWN"
+
+
+def check_unanswered(service: dict[str, Any]) -> bool:
+    """The latest check got no answer: a timeout or failure held as degraded. Mirrors the page."""
+
+    last = service.get("last") or {}
+    if last.get("status") == 0:
+        return True
+    if str(last.get("rawState") or "").upper() in ("UNKNOWN", "DOWN"):
+        return True
+    return re.search(r"\btime(d)?\s?out\b", str(last.get("error") or ""), re.I) is not None
+
+
+def degraded_kind(service: dict[str, Any]) -> str:
+    """How a degraded service is worded: "loud", "quiet", "trouble" or "unanswered".
+
+    The page publishes `slow` per service from the same test as its headline. An older
+    payload without it falls back to the page's rule: no stated reason and the check answered.
+    """
+
+    last = service.get("last") or {}
+    if "slow" in service:
+        if service.get("slow") in ("loud", "quiet"):
+            return str(service["slow"])
+    elif not last.get("degradedReason") and not check_unanswered(service):
+        return "loud"
+    if not last.get("degradedReason") and check_unanswered(service):
+        return "unanswered"
+    return "trouble"
 
 
 def service_recovering(service: dict[str, Any]) -> bool:

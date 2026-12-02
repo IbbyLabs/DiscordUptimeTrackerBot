@@ -687,15 +687,38 @@ class UptimeCog(commands.Cog):
         last = service.get("last") or {}
         since = str(service.get("lastStateChangeAt") or "")
         seconds = seconds_between(since) if since else None
-        if seconds is not None:
-            # TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
-            state = _("slow for {duration}").format(duration=duration_text(seconds, _))
+        kind = status_api.degraded_kind(service)
+        duration = duration_text(seconds, _) if seconds is not None else None
+        if kind == "unanswered":
+            # TRANSLATORS: Tail of a line naming a service whose latest check got no answer.
+            state = _("didn't answer its latest check")
+        elif kind == "trouble":
+            state = (
+                # TRANSLATORS: Tail of a line naming a service: "Torrentio · having trouble for 58
+                # min". The reason is shown in the service's own view, not here.
+                _("having trouble for {duration}").format(duration=duration) if duration
+                # TRANSLATORS: Tail of a line naming a service that is working, but not properly.
+                else _("having trouble")
+            )
+        elif kind == "quiet":
+            state = (
+                # TRANSLATORS: Tail of a line naming a service: "Letterboxd · a little slow for 12
+                # min". Slower than usual, not enough to count as a problem.
+                _("a little slow for {duration}").format(duration=duration) if duration
+                # TRANSLATORS: Tail of a line naming a service that is slower than usual, not enough to
+                # count as a problem.
+                else _("a little slow")
+            )
         else:
-            # TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
-            state = _("slow")
-        cause = str(last.get("degradedReason") or "") or plain_cause(last.get("error"), _)
-        detail = " · ".join(part for part in (group, cause[:200]) if part)
-        return f"{self.get_state_emoji('DEGRADED', healthy)} **{name}** · {state}\n-# {detail}"
+            state = (
+                # TRANSLATORS: Tail of a line naming a service: "Letterboxd · answering slowly for 58
+                # min".
+                _("answering slowly for {duration}").format(duration=duration) if duration
+                # TRANSLATORS: Tail of a line naming a service that answers, but slowly.
+                else _("answering slowly")
+            )
+        # Reasons stay in the service's own view; the summary line names the group only.
+        return f"{self.get_state_emoji('DEGRADED', healthy)} **{name}** · {state}\n-# {group}"
 
     def outage_row(
         self,

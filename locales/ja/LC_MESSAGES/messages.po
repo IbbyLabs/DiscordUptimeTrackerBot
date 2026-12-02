@@ -311,17 +311,6 @@ msgstr "停止中"
 msgid "HTTP {status}"
 msgstr "HTTP {status}"
 
-#. TRANSLATORS: Tail of a line naming a service: "Torrentio · slow for 58 min".
-#: cogs/uptime.py:692
-#, python-brace-format
-msgid "slow for {duration}"
-msgstr "{duration}前から低速"
-
-#. TRANSLATORS: Tail of a line naming a service that answers slowly or partly.
-#: cogs/uptime.py:695
-msgid "slow"
-msgstr "低速"
-
 #. TRANSLATORS: Headline when the status page gave no wording of its own.
 #: cogs/uptime.py:832
 msgid "Services down"
@@ -701,12 +690,6 @@ msgstr "メンテナンス"
 msgid "Unknown"
 msgstr "不明"
 
-#. TRANSLATORS: Headline. The service answers, but slowly or partly.
-#: ui/host_layout.py:119
-#, python-brace-format
-msgid "{name} is slow"
-msgstr "{name} の応答が遅延中"
-
 #. TRANSLATORS: Headline. The service answered again and is watched before it
 #. counts as up.
 #: ui/host_layout.py:122
@@ -970,3 +953,42 @@ msgstr "Ko-fi"
 msgid "Recent incidents"
 msgstr "最近のインシデント"
 
+#, python-brace-format
+msgid "answering slowly for {duration}"
+msgstr "{duration}前から応答が遅い"
+
+msgid "answering slowly"
+msgstr "応答が遅い"
+
+#, python-brace-format
+msgid "a little slow for {duration}"
+msgstr "{duration}前からやや遅い"
+
+msgid "a little slow"
+msgstr "やや遅い"
+
+#, python-brace-format
+msgid "having trouble for {duration}"
+msgstr "{duration}前から不具合あり"
+
+msgid "having trouble"
+msgstr "不具合あり"
+
+msgid "didn't answer its latest check"
+msgstr "直近のチェックに応答なし"
+
+#, python-brace-format
+msgid "{name} is answering slowly"
+msgstr "{name}の応答が遅れています"
+
+#, python-brace-format
+msgid "{name} is a little slow"
+msgstr "{name}はやや遅くなっています"
+
+#, python-brace-format
+msgid "{name} is having trouble"
+msgstr "{name}に問題が発生しています"
+
+#, python-brace-format
+msgid "{name} didn't answer its latest check"
+msgstr "{name}は直近のチェックに応答しませんでした"
