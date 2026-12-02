@@ -60,10 +60,27 @@ docker run --env-file .env discord-uptime-tracker-bot
 - `BOT_OWNER_ID`: Optional owner override
 - `GUILD_ID`: Optional guild for faster command sync during development
 - `DATABASE_PATH`: SQLite file path
-- `STATUS_EMOJI`: Emoji used for healthy states and presence
+- `STATUS_EMOJI`: Emoji for healthy services and the presence. Leave it unset
+  to draw the bot's own `up` application emoji, with 🟣 where that is missing
 - `BRAND_NAME`: Board title. Set it and it wins; leave it unset and the
   status API's own name is used
 - `REFRESH_MINUTES`: Automatic refresh interval in minutes
+
+## Status emoji
+
+Messages draw application emoji in the IbbyLabs kit colours (`up`, `down`,
+`warn`, `maint`, `idle`) and use the `thumb_*` ones as section thumbnails. The
+bot finds them by name at startup and falls back to unicode for any that are
+missing, so a fresh application works before they exist. Upload them once:
+
+```bash
+BOT_TOKEN=... python scripts/upload_app_emoji.py --dry-run
+BOT_TOKEN=... python scripts/upload_app_emoji.py
+```
+
+The PNGs are in `assets/emoji`, with their SVG sources in `assets/emoji/src`.
+Pass `--replace` after changing the artwork. A server's own `/tracker set`
+status emoji still wins over the app emoji.
 
 ## Releases
 
