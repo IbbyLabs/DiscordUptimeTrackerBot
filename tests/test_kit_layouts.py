@@ -626,3 +626,11 @@ def test_tracker_set_with_no_value_names_the_effective_default() -> None:
     assert "Status emoji is back to the default: <:up:1000>" in _text(
         interaction.response.sent[0]["view"]
     )
+
+
+def test_the_host_view_shows_both_an_error_and_a_degraded_reason() -> None:
+    service = _svc("tio", "DEGRADED")
+    service["last"].update(error="timeout", degradedReason="High latency detected")
+    head = _container(HostLayout(_cog(FULL_KIT), service)).children[0]
+    small = head.children[0].content.split("\n-# ", 1)[1]
+    assert small.endswith("· Didn’t answer in time · High latency detected")

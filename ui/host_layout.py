@@ -248,9 +248,9 @@ class HostLayout(ui.LayoutView):
         if state in ("UP", "DEGRADED") and last.get("latency"):
             # TRANSLATORS: A response time. {ms} is a number of milliseconds.
             facts.append(_("{ms} ms").format(ms=int(last["latency"])))
-        cause = plain_cause(last.get("error"), _) or str(last.get("degradedReason") or "")
-        if cause and cause not in facts:
-            facts.append(cause[:200])
+        for cause in (plain_cause(last.get("error"), _), str(last.get("degradedReason") or "")):
+            if cause and cause[:200] not in facts:
+                facts.append(cause[:200])
         if not facts:
             facts.append(_state_word(state, _))
         return facts

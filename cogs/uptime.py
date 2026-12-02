@@ -151,7 +151,6 @@ TRACKER_CHANNEL_TYPES = (
     discord.VoiceChannel,
 )
 
-UNSTABLE_EMOJI = "🌀"
 
 AlertChange = dict[str, str | int | float]
 
