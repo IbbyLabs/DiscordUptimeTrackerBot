@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.2...v0.14.0) (2026-12-03)
+
+
+### Features
+
+* say when a recovering service started responding ([bb9150e](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/bb9150e00842280f3553569ebebaeda28914ed80))
+
+
+### Bug Fixes
+
+* count a down span in the minutes its times show ([2423135](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/2423135e2e5e834c84c41c847217498c0b055c12))
+
 ## [0.13.2](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.1...v0.13.2) (2026-12-02)
 
 
