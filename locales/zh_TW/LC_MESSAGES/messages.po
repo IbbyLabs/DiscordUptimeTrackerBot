@@ -992,3 +992,11 @@ msgstr "{name} 發生問題"
 #, python-brace-format
 msgid "{name} didn't answer its latest check"
 msgstr "{name} 最近一次檢查沒有回應"
+
+#, python-brace-format
+msgid "Responding since {time}. We waited until it stayed up for {duration} because it has been unstable today."
+msgstr "自 {time} 起恢復回應。由於今天不太穩定，我們等到它持續正常運作 {duration} 後才確認恢復。"
+
+#, python-brace-format
+msgid "responding since {time}"
+msgstr "自 {time} 起恢復回應"

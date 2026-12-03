@@ -99,6 +99,10 @@ def normalise_page_incidents(payload: Any) -> list[dict[str, Any]]:
             # or before this.
             "opened_at_is_floor": item.get("openedAtIsFloor") is True,
             "closed_at": str(item.get("closedAt")) if item.get("closedAt") else None,
+            # When the recovery hold ended; closed_at is when the service started answering.
+            "confirmed_at": str(item.get("confirmedAt")) if item.get("confirmedAt") else None,
+            # The hold ran past the first-recovery window because the service was unstable.
+            "held_unstable": item.get("heldUnstable") is True,
             "error": str(item.get("error") or "").strip(),
             "events": [
                 {
@@ -347,11 +351,36 @@ def build_page_incident_messages(
                 "{count} service is back", "{count} services are back", len(closed)
             ).format(count=len(closed))
         rows: list[Any] = [_incident_row(row, marks["close"], _) for row in closed]
+        for row in closed:
+            note = held_recovery_note(row, _)
+            if note:
+                rows.append(note if len(closed) == 1 else f"**{row['name']}**: {note}")
         if plan["all_clear"]:
             rows.append(_("Every service is responding again."))
         messages.append(("close", heading, rows))
 
     return messages
+
+
+def held_recovery_note(row: dict[str, Any], translate: Translator | None = None) -> str:
+    """Why a back post came long after the service answered, or "" when it did not.
+
+    Only a hold past the first-recovery window gets the line: a short
+    confirmation is the normal case and needs no explanation.
+    """
+
+    _ = translate or translator_for(None)
+    if not row.get("held_unstable") or not row.get("closed_at") or not row.get("confirmed_at"):
+        return ""
+    seconds = seconds_between(row["closed_at"], row["confirmed_at"])
+    if seconds is None or seconds <= 0:
+        return ""
+    # TRANSLATORS: Added to a "back" post when the service was held after it answered again.
+    # {time} is when it started answering; {duration} is how long it was held.
+    return _(
+        "Responding since {time}. We waited until it stayed up for {duration} "
+        "because it has been unstable today."
+    ).format(time=_iso_stamp(row["closed_at"], clock_only=True), duration=duration_text(seconds, _))
 
 
 def _recovery_parts(row: dict[str, Any], _: Translator) -> list[str]:

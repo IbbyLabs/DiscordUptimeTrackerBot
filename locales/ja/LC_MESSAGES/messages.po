@@ -992,3 +992,11 @@ msgstr "{name}に問題が発生しています"
 #, python-brace-format
 msgid "{name} didn't answer its latest check"
 msgstr "{name}は直近のチェックに応答しませんでした"
+
+#, python-brace-format
+msgid "Responding since {time}. We waited until it stayed up for {duration} because it has been unstable today."
+msgstr "{time} から応答しています。今日は不安定だったため、{duration} 安定して稼働するまで待ちました。"
+
+#, python-brace-format
+msgid "responding since {time}"
+msgstr "{time} から応答中"

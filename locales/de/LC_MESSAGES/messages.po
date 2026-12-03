@@ -1010,3 +1010,11 @@ msgstr "{name} hat Probleme"
 #, python-brace-format
 msgid "{name} didn't answer its latest check"
 msgstr "{name} hat auf die letzte Prüfung nicht geantwortet"
+
+#, python-brace-format
+msgid "Responding since {time}. We waited until it stayed up for {duration} because it has been unstable today."
+msgstr "Antwortet seit {time}. Wir haben gewartet, bis der Dienst {duration} lang stabil lief, weil er heute instabil war."
+
+#, python-brace-format
+msgid "responding since {time}"
+msgstr "antwortet seit {time}"

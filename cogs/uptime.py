@@ -173,6 +173,17 @@ def is_bot_owner():
     return app_commands.check(predicate)
 
 
+
+def _parse_iso(value: object) -> datetime | None:
+    """An ISO timestamp from the status payload, or None when it is absent or malformed."""
+
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
 class MissingManageGuild(app_commands.CheckFailure):
     """Raised by can_manage_guild, so the reply can name the permission."""
 
@@ -648,12 +659,16 @@ class UptimeCog(commands.Cog):
         since = str(service.get("downSince") or "")
         seconds = seconds_between(since) if since else None
         if status_api.service_recovering(service):
-            detail = [
-                group,
+            moment = _parse_iso(last.get("respondingSince"))
+            if moment is not None:
+                # TRANSLATORS: A held service that answered again, and since when: "responding
+                # since 00:20". {time} renders in the reader's own clock.
+                held = _("responding since {time}").format(time=f"<t:{int(moment.timestamp())}:t>")
+            else:
                 # TRANSLATORS: A service that answered again and is being watched before it
                 # counts as up.
-                _("answering again, held until stable"),
-            ]
+                held = _("answering again, held until stable")
+            detail = [group, held]
             if seconds is not None:
                 # TRANSLATORS: How long a recovering service had been down.
                 detail.append(_("was down {duration}").format(duration=duration_text(seconds, _)))
