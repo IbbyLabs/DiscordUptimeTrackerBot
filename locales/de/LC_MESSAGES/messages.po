@@ -1018,3 +1018,6 @@ msgstr "Antwortet seit {time}. Wir haben gewartet, bis der Dienst {duration} lan
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "antwortet seit {time}"
+
+msgid "under a minute"
+msgstr "unter einer Minute"

@@ -1000,3 +1000,6 @@ msgstr "{time} から応答しています。今日は不安定だったため�
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "{time} から応答中"
+
+msgid "under a minute"
+msgstr "1 分未満"

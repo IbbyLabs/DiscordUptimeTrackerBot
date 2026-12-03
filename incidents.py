@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from i18n import Translator, translator_for
-from ui.kit import DetailRow, duration_text, is_status_code, plain_cause, seconds_between
+from ui.kit import DetailRow, duration_text, is_status_code, plain_cause, seconds_between, shown_span_text
 
 AlertChange = dict[str, Any]
 
@@ -141,8 +141,12 @@ def format_page_incidents(
     lines: list[str] = []
     for row in (ongoing + closed)[:limit]:
         name = row["name"] or _("Unknown service")
-        seconds = seconds_between(row["opened_at"], row["closed_at"])
-        span = duration_text(seconds, _) if seconds is not None else ""
+        if row["closed_at"]:
+            # Beside a from-to, so it counts the minutes those times show.
+            span = shown_span_text(row["opened_at"], row["closed_at"], _) or ""
+        else:
+            seconds = seconds_between(row["opened_at"], None)
+            span = duration_text(seconds, _) if seconds is not None else ""
         started = _iso_stamp(row["opened_at"])
         if row.get("opened_at_is_floor"):
             # TRANSLATORS: An approximate start time. The record began mid-outage.
@@ -390,12 +394,11 @@ def _recovery_parts(row: dict[str, Any], _: Translator) -> list[str]:
     span = _("{start} to {end}").format(
         start=_iso_stamp(row["opened_at"], short), end=_iso_stamp(row["closed_at"], short)
     )
-    if seconds is not None:
+    shown = shown_span_text(row["opened_at"], row.get("closed_at"), _)
+    if shown is not None:
         # TRANSLATORS: How long a recovered service was down, then when: "down for 35 min,
         # 16:44 to 17:19".
-        parts.append(_("down for {duration}, {span}").format(
-            duration=duration_text(seconds, _), span=span
-        ))
+        parts.append(_("down for {duration}, {span}").format(duration=shown, span=span))
     else:
         parts.append(span)
     cause = _cause(row, _)

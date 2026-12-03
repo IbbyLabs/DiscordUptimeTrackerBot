@@ -225,6 +225,24 @@ def seconds_between(start: Any, end: Any = None) -> float | None:
     return max(0.0, (finished - began).total_seconds())
 
 
+def shown_span_text(start: Any, end: Any, translate: Translator) -> str | None:
+    """A finished span as readers see it beside its from-to times.
+
+    Counted in whole minutes between the minute each time shows, so "22:44 to
+    22:46" always reads 2 min; "under a minute" only when both show the same minute.
+    """
+    _ = translate
+    began = parse_time(start)
+    finished = parse_time(end) if end else None
+    if began is None or finished is None:
+        return None
+    minutes = int(finished.timestamp() // 60) - int(began.timestamp() // 60)
+    if minutes <= 0:
+        # TRANSLATORS: How long an outage lasted when it started and ended in the same minute.
+        return _("under a minute")
+    return duration_text(minutes * 60, translate)
+
+
 DAYS_AFTER_HOURS = 48
 
 

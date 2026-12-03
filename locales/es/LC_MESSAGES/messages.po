@@ -1036,3 +1036,6 @@ msgstr "Responde desde las {time}. Esperamos a que se mantuviera activo durante 
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "responde desde las {time}"
+
+msgid "under a minute"
+msgstr "menos de un minuto"

@@ -1000,3 +1000,6 @@ msgstr "自 {time} 起恢复响应。由于今天不太稳定，我们等到它�
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "自 {time} 起恢复响应"
+
+msgid "under a minute"
+msgstr "不到一分钟"

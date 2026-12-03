@@ -1036,3 +1036,6 @@ msgstr "Odpowiada od {time}. Czekaliśmy, aż usługa będzie działać bez prze
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "odpowiada od {time}"
+
+msgid "under a minute"
+msgstr "mniej niż minutę"

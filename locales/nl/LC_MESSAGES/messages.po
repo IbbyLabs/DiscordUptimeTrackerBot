@@ -1018,3 +1018,6 @@ msgstr "Reageert sinds {time}. We wachtten tot de dienst {duration} lang online 
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "reageert sinds {time}"
+
+msgid "under a minute"
+msgstr "minder dan een minuut"

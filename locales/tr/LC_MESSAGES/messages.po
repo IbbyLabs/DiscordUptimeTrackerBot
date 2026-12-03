@@ -1018,3 +1018,6 @@ msgstr "{time} itibarıyla yanıt veriyor. Bugün kararsız olduğu için {durat
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "{time} itibarıyla yanıt veriyor"
+
+msgid "under a minute"
+msgstr "bir dakikadan az"

@@ -1000,3 +1000,6 @@ msgstr "Merespons sejak {time}. Kami menunggu hingga layanan tetap aktif selama 
 #, python-brace-format
 msgid "responding since {time}"
 msgstr "merespons sejak {time}"
+
+msgid "under a minute"
+msgstr "kurang dari semenit"
