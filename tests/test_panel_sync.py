@@ -390,3 +390,62 @@ def test_a_refused_pin_is_not_retried_every_cycle() -> None:
     await cog.pin_panel_message("history", other_panel)
     assert other_panel.pin_calls == 1
   asyncio.run(run())
+
+
+def _forbidden():
+    return discord.Forbidden(cast(Any, SimpleNamespace(status=403, reason="Forbidden")), "Missing Access")
+
+
+class LockedChannel(FakeChannel):
+    async def send(self, **_):
+        self.sent += 1
+        raise _forbidden()
+
+
+# A server that hides the alert channel refuses every panel; retrying each cycle only fills the log.
+def test_a_refused_channel_is_not_retried_every_cycle() -> None:
+    async def run():
+        db, path = await _db()
+        try:
+            cog = _cog(db)
+            locked = LockedChannel(cid=7)
+            for panel in ("outages", "known_issues", "history", "outages"):
+                await cog.sync_panel("g", panel, cast(Any, locked), cast(Any, object()))
+            assert locked.sent == 1
+            open_channel = FakeChannel(cid=8)
+            await cog.sync_panel("g2", "outages", cast(Any, open_channel), cast(Any, object()))
+            assert open_channel.sent == 1
+        finally:
+            os.unlink(path)
+    asyncio.run(run())
+
+
+def test_a_refused_channel_is_tried_again_after_the_pause() -> None:
+    async def run():
+        db, path = await _db()
+        try:
+            cog = _cog(db)
+            locked = LockedChannel(cid=7)
+            await cog.sync_panel("g", "outages", cast(Any, locked), cast(Any, object()))
+            cast(Any, cog)._post_refused_until[7] = 0
+            await cog.sync_panel("g", "outages", cast(Any, locked), cast(Any, object()))
+            assert locked.sent == 2
+        finally:
+            os.unlink(path)
+    asyncio.run(run())
+
+
+def test_a_refused_edit_pauses_the_channel_too() -> None:
+    async def run():
+        db, path = await _db()
+        try:
+            cog = _cog(db)
+            await db.upsert_panel_message("g", "outages", "9", "42")
+            hidden = FakeChannel(cid=9, raise_on_fetch=_forbidden())
+            await cog.sync_panel("g", "outages", cast(Any, hidden), cast(Any, object()))
+            await cog.sync_panel("g", "outages", cast(Any, hidden), cast(Any, object()))
+            assert hidden.sent == 0
+            assert 9 in cast(Any, cog)._post_refused_until
+        finally:
+            os.unlink(path)
+    asyncio.run(run())

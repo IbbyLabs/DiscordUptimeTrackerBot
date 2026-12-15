@@ -61,6 +61,7 @@ log = logging.getLogger("uptimebot.cogs.uptime")
 PIN_NOTICE_SEARCH_LIMIT = 5
 # How long a channel that refused a pin is left alone before the bot tries again.
 PIN_REFUSED_BACKOFF_SECONDS = 6 * 60 * 60
+POST_REFUSED_BACKOFF_SECONDS = 60 * 60
 PANEL_KEYS = ("outages", "known_issues", "history")
 # The words the page prints when nothing is impacted.
 ALL_CLEAR = "All Systems Operational"
@@ -1267,8 +1268,11 @@ class UptimeCog(commands.Cog):
 
         if self.bot.db is None:
             return
-        stored = await self.bot.db.get_panel_message(guild_id, panel)
         channel_id = getattr(channel, "id", None)
+        refused = self.__dict__.setdefault("_post_refused_until", {})
+        if refused.get(channel_id, 0) > time.monotonic():
+            return
+        stored = await self.bot.db.get_panel_message(guild_id, panel)
         if stored and str(stored["channel_id"]) == str(channel_id):
             try:
                 message = await channel.fetch_message(int(stored["message_id"]))
@@ -1282,6 +1286,9 @@ class UptimeCog(commands.Cog):
                 return
             except discord.NotFound:
                 pass
+            except discord.Forbidden as exc:
+                self.pause_refused_channel(channel_id, exc)
+                return
             except discord.HTTPException as exc:
                 log.error("Failed to edit the %s panel in %s: %s", panel, channel_id, exc)
                 return
@@ -1289,13 +1296,27 @@ class UptimeCog(commands.Cog):
             await self.unpin_panel_message(panel, stored)
         try:
             message = await channel.send(view=layout)
+        except discord.Forbidden as exc:
+            self.pause_refused_channel(channel_id, exc)
+            return
         except discord.HTTPException as exc:
             log.error("Failed to post the %s panel in %s: %s", panel, channel_id, exc)
             return
+        refused.pop(channel_id, None)
         if panel in PINNED_PANELS:
             await self.pin_panel_message(panel, message)
         await self.bot.db.upsert_panel_message(
             guild_id, panel, str(channel_id), str(message.id)
+        )
+
+    def pause_refused_channel(self, channel_id: Any, exc: discord.Forbidden) -> None:
+        """Stop posting panels to a channel Discord refuses us, for a while."""
+
+        refused = self.__dict__.setdefault("_post_refused_until", {})
+        refused[channel_id] = time.monotonic() + POST_REFUSED_BACKOFF_SECONDS
+        log.warning(
+            "Discord refused the panels in channel %s, so posting there pauses for %d minutes: %s",
+            channel_id, POST_REFUSED_BACKOFF_SECONDS // 60, exc,
         )
 
     async def pin_panel_message(self, panel: str, message: discord.Message) -> None:
