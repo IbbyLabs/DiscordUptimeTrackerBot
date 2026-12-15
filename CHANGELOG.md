@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.14.0...v0.14.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* pause panels in channels Discord refuses ([085b5fd](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/085b5fd057ed59428766a2cdacc7cac2876e3949))
+
 ## [0.14.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.13.2...v0.14.0) (2026-12-03)
 
 
