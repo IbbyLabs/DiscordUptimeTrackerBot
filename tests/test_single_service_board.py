@@ -431,6 +431,14 @@ class RecordingDB:
     def __init__(self) -> None:
         self.tracked: list[tuple[Any, ...]] = []
         self.alerts: list[tuple[Any, ...]] = []
+        self.board_rows: list[dict[str, Any]] = []
+        self.alert_rows: list[dict[str, Any]] = []
+
+    async def list_tracked_messages(self, _gid=None):
+        return self.board_rows
+
+    async def list_alert_channels(self, _gid=None):
+        return self.alert_rows
 
     async def get_guild_settings(self, _gid):
         return {}
@@ -800,3 +808,70 @@ def test_only_the_server_wide_alert_channel_keeps_the_panels() -> None:
     cast(Any, cog).remove_panel = remove_panel
     asyncio.run(cog.sync_alert_panels(DATA))
     assert synced and {cid for _panel, cid in synced} == {10}
+
+
+# Per-server cap
+
+
+def _rows(count: int, *extra: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = [{"service": f"host:svc{i}", "service_name": f"svc{i}"} for i in range(count)]
+    return [{"service": None, "service_name": None}, *rows, *extra]
+
+
+def test_the_cap_is_ten() -> None:
+    assert uptime.MAX_SINGLE_SERVICE_SETUPS == 10
+
+
+def test_a_board_past_the_cap_is_refused_before_anything_is_posted(caplog) -> None:
+    cog, db, channel = _command_cog()
+    db.board_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
+    interaction = FakeInteraction(channel)
+    with caplog.at_level(logging.INFO, logger="uptimebot.cogs.uptime"):
+        asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), "Cinemeta"))
+    assert channel.sent == [] and db.tracked == []
+    reply = _body(interaction.replies[-1])
+    assert "10 single-service boards" in reply and "/tracker remove" in reply
+    refused = [r for r in caplog.records if "cap" in r.getMessage()]
+    assert refused and refused[0].levelno == logging.INFO
+    assert getattr(refused[0], "guild_id") == "1"
+
+
+def test_alerts_past_the_cap_are_refused_before_anything_is_saved(caplog) -> None:
+    cog, db, channel = _command_cog()
+    db.alert_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
+    interaction = FakeInteraction(channel)
+    with caplog.at_level(logging.INFO, logger="uptimebot.cogs.uptime"):
+        asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, interaction), "Cinemeta"))
+    assert db.alerts == []
+    reply = _body(interaction.replies[-1])
+    assert "10 single-service alert channels" in reply and "/tracker stopalerts" in reply
+    assert any("cap" in r.getMessage() for r in caplog.records)
+
+
+def test_one_under_the_cap_still_sets_up() -> None:
+    cog, db, channel = _command_cog()
+    db.board_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS - 1)
+    db.alert_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS - 1)
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, FakeInteraction(channel)), "Cinemeta"))
+    asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, FakeInteraction(channel)), "Cinemeta"))
+    assert len(db.tracked) == 1 and len(db.alerts) == 1
+
+
+def test_rerunning_a_saved_service_at_the_cap_is_allowed() -> None:
+    cog, db, channel = _command_cog()
+    db.board_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS - 1, {"service": "host:cinemeta"})
+    db.alert_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS - 1, {"service": "host:cinemeta"})
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, FakeInteraction(channel)), "Cinemeta"))
+    asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, FakeInteraction(channel)), "Cinemeta"))
+    assert len(db.tracked) == 1 and len(db.alerts) == 1
+    assert len(channel.sent) == 1
+
+
+def test_the_server_wide_setup_is_never_blocked_at_the_cap() -> None:
+    cog, db, channel = _command_cog()
+    db.board_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
+    db.alert_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, FakeInteraction(channel)), None))
+    asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, FakeInteraction(channel)), None))
+    assert db.tracked == [("1", "50", "777")]
+    assert db.alerts == [("1", "50", None, None)]

@@ -1026,6 +1026,14 @@ msgid "Alerts for {name} will be sent to this channel."
 msgstr "{name} の通知はこのチャンネルに送信されます。"
 
 #, python-brace-format
+msgid "This server already has {limit} single-service boards. Remove one with /tracker remove service: first."
+msgstr "このサーバーには、単一サービスのボードがすでに {limit} 個あります。先に /tracker remove service: で1つ削除してください。"
+
+#, python-brace-format
+msgid "This server already has {limit} single-service alert channels. Remove one with /tracker stopalerts service: first."
+msgstr "このサーバーには、単一サービスの通知チャンネルがすでに {limit} 個あります。先に /tracker stopalerts service: で1つ停止してください。"
+
+#, python-brace-format
 msgid "Removed {count} tracked uptime message for this guild."
 msgid_plural "Removed {count} tracked uptime messages for this guild."
 msgstr[0] "このサーバーで追跡していた稼働状況メッセージを {count} 件削除しました。"

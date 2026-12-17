@@ -58,6 +58,8 @@ from ui.status_layout import (
 
 log = logging.getLogger("uptimebot.cogs.uptime")
 
+MAX_SINGLE_SERVICE_SETUPS = 10
+
 # How far back to look for the pin notice. Discord posts it immediately after
 # the pin, so anything beyond the newest few messages is a different pin.
 PIN_NOTICE_SEARCH_LIMIT = 5
@@ -1756,6 +1758,13 @@ class UptimeCog(commands.Cog):
             return ()
         return service, str(item.get("service_name") or service.partition(":")[2])
 
+    @staticmethod
+    def _single_service_cap_hit(rows: list[dict[str, Any]], key: str) -> bool:
+        """True when a new single-service setup would pass the cap; a saved one is replaced, never blocked."""
+
+        scoped = [row for row in rows if row.get("service")]
+        return len(scoped) >= MAX_SINGLE_SERVICE_SETUPS and all(r["service"] != key for r in scoped)
+
     def board_layout(
         self, data: StatusData, item: dict[str, Any], settings: dict[str, Any]
     ) -> StatusLayout:
@@ -1902,6 +1911,29 @@ class UptimeCog(commands.Cog):
                 await self._reply(interaction, self.unknown_target_notice(data, service, settings))
                 return
         guild_id = str(interaction.guild_id)
+        if target is not None and self._single_service_cap_hit(
+            await self.bot.db.list_tracked_messages(guild_id), target.key
+        ):
+            log.info(
+                "Refused a single-service board setup at the per-server cap guild=%s service=%s",
+                guild_id,
+                target.key,
+                extra={"guild_id": guild_id, "service": target.key,
+                       "limit": MAX_SINGLE_SERVICE_SETUPS},
+            )
+            await self._reply(
+                interaction,
+                self.notice(
+                    # TRANSLATORS: Shown when a server already has the most single-service boards allowed.
+                    _(
+                        "This server already has {limit} single-service boards. "
+                        "Remove one with /tracker remove service: first."
+                    ).format(limit=MAX_SINGLE_SERVICE_SETUPS),
+                    settings,
+                    warn=True,
+                ),
+            )
+            return
         item = {"guild_id": guild_id}
         if target is not None:
             item.update(service=target.key, service_name=target.name)
@@ -1994,6 +2026,29 @@ class UptimeCog(commands.Cog):
                 await self._reply(interaction, self.unknown_target_notice(data, service, settings))
                 return
         guild_id = str(interaction.guild_id)
+        if target is not None and self._single_service_cap_hit(
+            await self.bot.db.list_alert_channels(guild_id), target.key
+        ):
+            log.info(
+                "Refused a single-service alert setup at the per-server cap guild=%s service=%s",
+                guild_id,
+                target.key,
+                extra={"guild_id": guild_id, "service": target.key,
+                       "limit": MAX_SINGLE_SERVICE_SETUPS},
+            )
+            await self._reply(
+                interaction,
+                self.notice(
+                    # TRANSLATORS: Shown when a server already has the most single-service alert channels allowed.
+                    _(
+                        "This server already has {limit} single-service alert channels. "
+                        "Remove one with /tracker stopalerts service: first."
+                    ).format(limit=MAX_SINGLE_SERVICE_SETUPS),
+                    settings,
+                    warn=True,
+                ),
+            )
+            return
         await self.bot.db.upsert_alert_channel(
             guild_id,
             str(channel_id),

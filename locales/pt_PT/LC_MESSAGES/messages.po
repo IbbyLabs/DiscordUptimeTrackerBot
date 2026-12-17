@@ -1062,6 +1062,14 @@ msgid "Alerts for {name} will be sent to this channel."
 msgstr "Os alertas de {name} serão enviados para este canal."
 
 #, python-brace-format
+msgid "This server already has {limit} single-service boards. Remove one with /tracker remove service: first."
+msgstr "Este servidor já tem {limit} painéis de um único serviço. Remova um primeiro com /tracker remove service:."
+
+#, python-brace-format
+msgid "This server already has {limit} single-service alert channels. Remove one with /tracker stopalerts service: first."
+msgstr "Este servidor já tem {limit} canais de alertas de um único serviço. Remova um primeiro com /tracker stopalerts service:."
+
+#, python-brace-format
 msgid "Removed {count} tracked uptime message for this guild."
 msgid_plural "Removed {count} tracked uptime messages for this guild."
 msgstr[0] "Removi {count} mensagem de disponibilidade acompanhada neste servidor."

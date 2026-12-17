@@ -1026,6 +1026,14 @@ msgid "Alerts for {name} will be sent to this channel."
 msgstr "{name} 的提醒将发送到此频道。"
 
 #, python-brace-format
+msgid "This server already has {limit} single-service boards. Remove one with /tracker remove service: first."
+msgstr "此服务器已有 {limit} 个单服务看板。请先用 /tracker remove service: 移除一个。"
+
+#, python-brace-format
+msgid "This server already has {limit} single-service alert channels. Remove one with /tracker stopalerts service: first."
+msgstr "此服务器已有 {limit} 个单服务提醒频道。请先用 /tracker stopalerts service: 停止一个。"
+
+#, python-brace-format
 msgid "Removed {count} tracked uptime message for this guild."
 msgid_plural "Removed {count} tracked uptime messages for this guild."
 msgstr[0] "已移除本服务器所跟踪的 {count} 条运行状态消息。"
