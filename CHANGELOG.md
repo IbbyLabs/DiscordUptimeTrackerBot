@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.14.1...v0.15.0) (2026-12-17)
+
+
+### Features
+
+* pin a board or send alerts for one service ([5feaf9a](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/5feaf9a9b489c14dfdaa645304ca3fa3b1cb66fe))
+
 ## [0.14.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.14.0...v0.14.1) (2026-12-15)
 
 
