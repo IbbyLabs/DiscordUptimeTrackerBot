@@ -9,7 +9,7 @@ DiscordUptimeTrackerBot is a standalone Discord bot for one job: showing a live 
 - Active outages listed at the top of the board
 - Incident history, with the services each outage affected
 - Alerts when a service stops answering and when it starts again
-- Live tracker message setup for a guild
+- A guided setup for boards and alerts covering any mix of types, hosters and addons
 - Automatic refresh for tracked messages
 - Automatic alert delivery when service states change
 - Group buttons for detailed service views
@@ -30,23 +30,57 @@ DiscordUptimeTrackerBot is a standalone Discord bot for one job: showing a live 
 `tracker` commands require Manage Server, or the instance owner. `/uptime`,
 `/status` and `/incidents` are open to any member.
 
-### One service
+### Guided setup
+
+`/tracker setup` on its own opens a private wizard, one message edited page by
+page. Only the member who ran it can see or press it.
+
+1. **What to track.** Pick any mix of types (the groups on the status page,
+   such as Debrid Services), hosters (such as ElfHosted) and single addons, or
+   press Everything. An addon in more than one pick is counted once. The
+   single addons list shows your picks plus up to 25 others; press Search
+   addons to find the rest by name.
+2. **Board.** The channel the board goes in.
+3. **Alerts.** The channel alerts go in, or No alerts. A setup that tracks
+   everything also keeps the pinned panels (Active outages, Known issues,
+   Incident history) in that channel.
+4. **Preview.** The board as it will be posted, with live numbers.
+5. **Confirm.** Save and post.
+
+When the server already has setups, the wizard opens on a list of them with
+Edit and Remove. Edit fills the wizard in from the saved setup and updates the
+board message where it is. Remove asks first.
+
+A hoster is read from the status page each refresh, so a service a hoster adds
+later joins that hoster's boards and alerts by itself. Alerts for a setup only
+fire for the services it tracks.
+
+The bot needs View Channel, Send Messages (Send Messages in Threads in a
+thread) and Read Message History in the board and alert channels, and checks
+them when you press Next. With Pin Messages as well, the panels in a channel
+that alerts for everything stay pinned.
+
+A server can have up to 10 boards, and separately 10 alert channels, that
+track less than everything.
+
+### Shortcuts
 
 `/tracker setup`, `/tracker alerts`, `/tracker stopalerts` and `/tracker remove`
 take an optional `service`: a group or a single service, picked from the list as
-you type. Leave it empty for the whole board, as before.
+you type.
 
 ```
 /tracker setup service:AIOStreams
 /tracker alerts service:AIOStreams
 ```
 
-The first pins a board showing only AIOStreams that updates by itself. The
-second sends alerts for AIOStreams only. It runs beside the server-wide alerts
-rather than replacing them, and gets alert posts without the pinned panels.
-`/tracker stopalerts` and `/tracker remove` with a service stop or remove just
-that one. Without one, `stopalerts` stops the server-wide alerts and `remove`
-removes every board.
+The first posts a board showing only AIOStreams in the current channel. The
+second sends alerts for AIOStreams only to the current channel. It runs beside
+the server-wide alerts rather than replacing them, and gets alert posts without
+the pinned panels. `/tracker alerts` with no service sends every alert to the
+current channel. `/tracker stopalerts` and `/tracker remove` with a service stop
+or remove just that one. Without one, `stopalerts` stops the server-wide alerts
+and `remove` removes every board.
 
 The bot requests no privileged intents.
 

@@ -336,6 +336,31 @@ def filter_alert_plan(
     }
 
 
+def filter_alert_plan_to_scope(
+    plan: dict[str, Any], keys: list[str], members: set[str]
+) -> dict[str, Any]:
+    """The plan narrowed to a scope of several keys, or to one hoster.
+
+    A group or service key matches as it does alone. `members` holds the
+    normalised names and ids of the services the scope resolves to in the live
+    feed, which is the only place a hoster is named.
+    """
+
+    def kept(row: dict[str, Any]) -> bool:
+        for key in keys:
+            kind, _sep, value = key.partition(":")
+            if kind in ("group", "host") and _row_in_target(row, kind, value, None):
+                return True
+        return _row_visible(row, members)
+
+    return {
+        **plan,
+        "open": [row for row in plan["open"] if kept(row)],
+        "close": [row for row in plan["close"] if kept(row)],
+        "all_clear": False,
+    }
+
+
 def build_page_incident_messages(
     plan: dict[str, Any],
     translate: Translator | None = None,

@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import aiosqlite
@@ -7,16 +8,19 @@ import aiosqlite
 GUILD_SETTING_FIELDS = ("status_emoji", "status_page_url", "locale")
 _GUILD_SETTING_COLUMNS = ", ".join(GUILD_SETTING_FIELDS)
 
-# An empty service is the full board; anything else is "group:<name>" or "host:<id>".
+# An empty service is the full board; anything else is a scope key, see scopes.py.
 FULL_BOARD = ""
-_TRACKED_COLUMNS = "guild_id, channel_id, message_id, service, service_name"
+# A setup covering several keys stores them as JSON in `scope`; any other row
+# leaves it NULL and its dict carries no "scope" key, as before scopes existed.
+_TRACKED_COLUMNS = "guild_id, channel_id, message_id, service, service_name, scope"
 # An unfiltered alert channel is stored with the empty service and read back as None.
-_ALERT_COLUMNS = "guild_id, channel_id, NULLIF(service, '') AS service, service_name"
+_ALERT_COLUMNS = "guild_id, channel_id, NULLIF(service, '') AS service, service_name, scope"
 _ALERT_TABLE = """
     CREATE TABLE IF NOT EXISTS {name} (
         guild_id TEXT NOT NULL,
         service TEXT NOT NULL DEFAULT '',
         service_name TEXT,
+        scope TEXT,
         channel_id TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -28,6 +32,7 @@ _TRACKED_TABLE = """
         guild_id TEXT NOT NULL,
         service TEXT NOT NULL DEFAULT '',
         service_name TEXT,
+        scope TEXT,
         channel_id TEXT NOT NULL,
         message_id TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -35,6 +40,10 @@ _TRACKED_TABLE = """
         PRIMARY KEY (guild_id, service)
     )
 """
+
+
+def _scope_json(scope: list[str] | None) -> str | None:
+    return json.dumps(scope, ensure_ascii=False) if scope else None
 
 
 class TrackerDatabase:
@@ -90,6 +99,10 @@ class TrackerDatabase:
                 db, "tracked_messages", _TRACKED_TABLE, "guild_id, channel_id, message_id"
             )
             await self._rekey_by_service(db, "alert_channels", _ALERT_TABLE, "guild_id, channel_id")
+            # NULL for every existing row, which keeps it the setup it was.
+            for table in ("tracked_messages", "alert_channels"):
+                await self._add_missing_columns(db, table, {"scope": "TEXT"})
+            await db.commit()
 
     @staticmethod
     async def _rekey_by_service(db: Any, table: str, schema: str, columns: str) -> None:
@@ -124,6 +137,14 @@ class TrackerDatabase:
             if name not in existing:
                 await db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
+    @staticmethod
+    def _setup_row(row: Any) -> dict[str, Any]:
+        item = dict(row)
+        scope = item.pop("scope", None)
+        if scope:
+            item["scope"] = json.loads(scope)
+        return item
+
     async def get_tracked_message(
         self, guild_id: str, service: str = FULL_BOARD
     ) -> dict[str, Any] | None:
@@ -137,7 +158,7 @@ class TrackerDatabase:
                 row = await cursor.fetchone()
         if row is None:
             return None
-        return dict(row)
+        return self._setup_row(row)
 
     async def list_tracked_messages(self, guild_id: str | None = None) -> list[dict[str, Any]]:
         """Every tracked board, or one guild's, full board first."""
@@ -151,7 +172,7 @@ class TrackerDatabase:
                 params,
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [dict(row) for row in rows]
+        return [self._setup_row(row) for row in rows]
 
     async def upsert_tracked_message(
         self,
@@ -160,20 +181,23 @@ class TrackerDatabase:
         message_id: str,
         service: str = FULL_BOARD,
         service_name: str | None = None,
+        scope: list[str] | None = None,
     ) -> None:
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
                 """
                 INSERT INTO tracked_messages
-                    (guild_id, channel_id, message_id, service, service_name)
-                VALUES (?, ?, ?, ?, ?)
+                    (guild_id, channel_id, message_id, service, service_name, scope)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(guild_id, service) DO UPDATE SET
                     channel_id = excluded.channel_id,
                     message_id = excluded.message_id,
                     service_name = excluded.service_name,
+                    scope = excluded.scope,
                     updated_at = CURRENT_TIMESTAMP
                 """,
-                (guild_id, channel_id, message_id, service or FULL_BOARD, service_name),
+                (guild_id, channel_id, message_id, service or FULL_BOARD, service_name,
+                 _scope_json(scope)),
             )
             await db.commit()
 
@@ -205,7 +229,7 @@ class TrackerDatabase:
                 row = await cursor.fetchone()
         if row is None:
             return None
-        return dict(row)
+        return self._setup_row(row)
 
     async def list_alert_channels(self, guild_id: str | None = None) -> list[dict[str, Any]]:
         """Every alert channel, or one guild's, server-wide first."""
@@ -219,7 +243,7 @@ class TrackerDatabase:
                 params,
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [dict(row) for row in rows]
+        return [self._setup_row(row) for row in rows]
 
     async def upsert_alert_channel(
         self,
@@ -227,20 +251,22 @@ class TrackerDatabase:
         channel_id: str,
         service: str | None = None,
         service_name: str | None = None,
+        scope: list[str] | None = None,
     ) -> None:
         """No service sends every alert. A guild holds one channel per service."""
 
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
                 """
-                INSERT INTO alert_channels (guild_id, channel_id, service, service_name)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO alert_channels (guild_id, channel_id, service, service_name, scope)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(guild_id, service) DO UPDATE SET
                     channel_id = excluded.channel_id,
                     service_name = excluded.service_name,
+                    scope = excluded.scope,
                     updated_at = CURRENT_TIMESTAMP
                 """,
-                (guild_id, channel_id, service or FULL_BOARD, service_name),
+                (guild_id, channel_id, service or FULL_BOARD, service_name, _scope_json(scope)),
             )
             await db.commit()
 

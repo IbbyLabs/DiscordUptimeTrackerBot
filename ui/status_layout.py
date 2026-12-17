@@ -183,6 +183,8 @@ class StatusLayout(ui.LayoutView):
     list; without either the board is the summary every group gets one line of.
     `service_id` draws one service, `missing` a board whose service left the
     page, and `board` marks a pinned message, which carries the credit.
+    `scope_name` names a board drawn from a narrowed payload in place of the
+    tracker's own name.
     """
 
     def __init__(
@@ -197,12 +199,14 @@ class StatusLayout(ui.LayoutView):
         service_id: str | None = None,
         missing: str | None = None,
         board: bool = False,
+        scope_name: str | None = None,
         translate: Translator | None = None,
     ) -> None:
         super().__init__(timeout=None)
         self._ = translate or translator_for(None)
         self.cog = cog
         self.data = data
+        self.scope_name = scope_name
         self.healthy = healthy
         self.page_url = page_url = page_url or cog.bot.config.STATUS_PAGE_URL
         groups = cog.group_services(data)
@@ -257,7 +261,11 @@ class StatusLayout(ui.LayoutView):
         if not thumbnail:
             headline = f"{cog.get_state_emoji(state, self.healthy)} {headline}"
         sub = " · ".join(
-            [cog.tracker_name(self.data), *cog.board_counts(self.data, _), self._checked()]
+            [
+                self.scope_name or cog.tracker_name(self.data),
+                *cog.board_counts(self.data, _),
+                self._checked(),
+            ]
         )
         heading = self._with_staleness(f"## {headline}\n-# {sub}")
         problems = cog.problem_rows(self.data, self.healthy, _)

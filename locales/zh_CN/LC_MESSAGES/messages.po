@@ -503,10 +503,6 @@ msgstr "出错了。"
 msgid "Try again in a minute."
 msgstr "请稍后重试。"
 
-#: cogs/uptime.py:1588
-msgid "Create a live uptime tracker message"
-msgstr "创建实时运行状态监控消息"
-
 #: cogs/uptime.py:1600 cogs/uptime.py:1645 cogs/uptime.py:1656
 #: cogs/uptime.py:1667 cogs/uptime.py:1804 cogs/uptime.py:1868
 #: cogs/uptime.py:1912 cogs/uptime.py:1941
@@ -1000,9 +996,6 @@ msgstr "自 {time} 起恢复响应"
 msgid "under a minute"
 msgstr "不到一分钟"
 
-msgid "Only show this service. Leave empty for the whole board."
-msgstr "只显示此服务。留空则显示整个看板。"
-
 msgid "Only send alerts for this service. Leave empty for every service."
 msgstr "只发送此服务的提醒。留空则发送所有服务的提醒。"
 
@@ -1071,5 +1064,531 @@ msgstr[0] "仍有 {count} 个单项服务的提醒设置处于开启状态。"
 msgid "I can’t post in this channel."
 msgstr "我无法在此频道发帖。"
 
-msgid "Give Uptime Tracker View Channel and Send Messages here, or run this in another channel."
-msgstr "请在这里给 Uptime Tracker“查看频道”和“发送消息”权限，或在其他频道运行此命令。"
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:33
+msgid "View Channel"
+msgstr "查看频道"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:35
+msgid "Send Messages"
+msgstr "发送消息"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:37
+msgid "Send Messages in Threads"
+msgstr "在子区中发送消息"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:39
+msgid "Read Message History"
+msgstr "阅读消息历史记录"
+
+#. TRANSLATORS: Joins the last item of a list: "View Channel, Send Messages and Pin Messages".
+#: channel_access.py:80
+msgid "{items} and {last}"
+msgstr "{items}和{last}"
+
+#. TRANSLATORS: Second line of the reply when the bot cannot post in a channel.
+#. {permissions} is a list of Discord permission names.
+#: cogs/uptime.py:1617
+msgid "Give Uptime Tracker {permissions} here, or run this in another channel."
+msgstr "请在这里给 Uptime Tracker {permissions} 权限，或在其他频道运行此命令。"
+
+#: cogs/uptime.py:2012
+msgid "Set up a live status board and its alerts"
+msgstr "设置实时状态看板及其提醒"
+
+#: cogs/uptime.py:2014
+msgid "Post a board for this service here. Leave empty to open the guided setup."
+msgstr "在此发布该服务的看板。留空则打开设置向导。"
+
+#. TRANSLATORS: Wizard step title: "Step 1 of 5 · What to track".
+#: ui/setup_pages.py:46
+msgid "What to track"
+msgstr "监控内容"
+
+#. TRANSLATORS: Wizard step title, the channel the status board goes in.
+#. TRANSLATORS: Row label on the confirm step.
+#: ui/setup_pages.py:48 ui/setup_pages.py:669
+msgid "Board"
+msgstr "看板"
+
+#. TRANSLATORS: Wizard step title, the channel alerts go in.
+#. TRANSLATORS: Row label on the confirm step.
+#: ui/setup_pages.py:50 ui/setup_pages.py:671
+msgid "Alerts"
+msgstr "提醒"
+
+#. TRANSLATORS: Wizard step title, a look at the board before it is posted.
+#: ui/setup_pages.py:52
+msgid "Preview"
+msgstr "预览"
+
+#. TRANSLATORS: Wizard step title, the last check before saving.
+#: ui/setup_pages.py:54
+msgid "Confirm"
+msgstr "确认"
+
+#. TRANSLATORS: Label above a dropdown of service groups, such as "Debrid Services".
+#: ui/setup_pages.py:58
+msgid "Types"
+msgstr "类型"
+
+#. TRANSLATORS: Label above a dropdown of who hosts the addons, such as "ElfHosted".
+#: ui/setup_pages.py:60
+msgid "Hosters"
+msgstr "托管方"
+
+#. TRANSLATORS: Label above a dropdown of individual addons.
+#: ui/setup_pages.py:62
+msgid "Single addons"
+msgstr "单个插件"
+
+#. TRANSLATORS: Placeholder in the Types dropdown.
+#: ui/setup_pages.py:66
+msgid "Pick types…"
+msgstr "选择类型…"
+
+#. TRANSLATORS: Placeholder in the Hosters dropdown.
+#: ui/setup_pages.py:68
+msgid "Pick hosters…"
+msgstr "选择托管方…"
+
+#. TRANSLATORS: Placeholder in the Single addons dropdown.
+#: ui/setup_pages.py:70
+msgid "Pick addons…"
+msgstr "选择插件…"
+
+#. TRANSLATORS: Wizard button, goes to the previous step.
+#: ui/setup_pages.py:234
+msgid "Back"
+msgstr "返回"
+
+#. TRANSLATORS: Wizard button, leaves without saving.
+#: ui/setup_pages.py:240
+msgid "Cancel"
+msgstr "取消"
+
+#. TRANSLATORS: Small print at the top of each wizard page: "Step 1 of 5 · What to track".
+#: ui/setup_pages.py:247
+msgid "Step {step} of {total} · {title}"
+msgstr "第 {step} 步，共 {total} 步 · {title}"
+
+#. TRANSLATORS: Summary when every addon is tracked. {n} is how many there are now.
+#: ui/setup_pages.py:260
+msgid "Tracking **everything**: {n} addon, and new ones as they appear"
+msgid_plural "Tracking **everything**: all {n} addons, and new ones as they appear"
+msgstr[0] "正在监控**全部**：共 {n} 个插件，以及之后新增的插件"
+
+#. TRANSLATORS: Under the dropdowns before anything is picked.
+#: ui/setup_pages.py:266
+msgid "Nothing picked yet."
+msgstr "还没有选择任何内容。"
+
+#. TRANSLATORS: Ends a cut-short list of picks: "and 3 more".
+#: ui/setup_pages.py:275
+msgid "and {n} more"
+msgid_plural "and {n} more"
+msgstr[0] "以及另外 {n} 个"
+
+#. TRANSLATORS: Summary of the picks. Overlapping picks are counted once in {n}.
+#: ui/setup_pages.py:279
+msgid "Tracking **{n} addon**: {picks}"
+msgid_plural "Tracking **{n} addons**: {picks}"
+msgstr[0] "正在监控 **{n} 个插件**：{picks}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:286
+msgid "Tracking everything"
+msgstr "监控全部"
+
+#. TRANSLATORS: Under a setup on the setups list. {name} names its picks.
+#: ui/setup_pages.py:290
+msgid "Tracking {name}"
+msgstr "监控 {name}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:293
+msgid "alerts in {channel}"
+msgstr "提醒发送到 {channel}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:298
+msgid "no alerts"
+msgstr "无提醒"
+
+#. TRANSLATORS: Under a setup on the setups list that has alerts and no board.
+#: ui/setup_pages.py:301
+msgid "alerts only, no board"
+msgstr "仅提醒，无看板"
+
+#. TRANSLATORS: Heading of the list of this server's boards and alerts.
+#: ui/setup_pages.py:309
+msgid "Tracker setups"
+msgstr "监控配置"
+
+#: ui/setup_pages.py:310
+msgid "{n} in this server · each one is a board plus its alerts"
+msgid_plural "{n} in this server · each one is a board plus its alerts"
+msgstr[0] "本服务器共 {n} 个 · 每个都包含一个看板及其提醒"
+
+#. TRANSLATORS: After removing a setup. {name} names what it tracked.
+#: ui/setup_pages.py:317
+msgid "Removed the setup for {name}."
+msgstr "已移除 {name} 的监控配置。"
+
+#. TRANSLATORS: Button beside a setup on the setups list.
+#: ui/setup_pages.py:326
+msgid "Edit"
+msgstr "编辑"
+
+#. TRANSLATORS: Button beside a setup on the setups list.
+#: ui/setup_pages.py:329 ui/setup_pages.py:368
+msgid "Remove"
+msgstr "移除"
+
+#. TRANSLATORS: On the setups list once the last one is removed.
+#: ui/setup_pages.py:335
+msgid "No setups in this server yet."
+msgstr "本服务器还没有监控配置。"
+
+#. TRANSLATORS: Button on the setups list, starts the wizard for a new board.
+#: ui/setup_pages.py:338
+msgid "New setup"
+msgstr "新建配置"
+
+#. TRANSLATORS: Button on the setups list, shows the previous few.
+#: ui/setup_pages.py:342
+msgid "Previous"
+msgstr "上一页"
+
+#. TRANSLATORS: Button on the setups list, shows the next few.
+#: ui/setup_pages.py:345
+msgid "More"
+msgstr "更多"
+
+#. TRANSLATORS: Button that closes the setups list.
+#: ui/setup_pages.py:348
+msgid "Close"
+msgstr "关闭"
+
+#. TRANSLATORS: Asked before removing a setup. {channel} is a channel link.
+#: ui/setup_pages.py:357
+msgid "Remove the {channel} setup?"
+msgstr "要移除 {channel} 的监控配置吗？"
+
+#. TRANSLATORS: Under the remove question.
+#: ui/setup_pages.py:361
+msgid "The board message there is deleted and its alerts stop."
+msgstr "那里的看板消息会被删除，提醒也会停止。"
+
+#. TRANSLATORS: Under the remove question, for a setup with alerts and no board.
+#: ui/setup_pages.py:363
+msgid "Its alerts stop."
+msgstr "其提醒会停止。"
+
+#. TRANSLATORS: Button that backs out of removing a setup.
+#: ui/setup_pages.py:371
+msgid "Keep it"
+msgstr "保留"
+
+#. TRANSLATORS: Beside an option in the Types and Hosters dropdowns.
+#: ui/setup_pages.py:385 ui/setup_pages.py:390
+msgid "{n} addon"
+msgid_plural "{n} addons"
+msgstr[0] "{n} 个插件"
+
+#. TRANSLATORS: Under a dropdown label when the status page lists none of that kind.
+#: ui/setup_pages.py:406
+msgid "None on the status page."
+msgstr "状态页面上没有此类项目。"
+
+#. TRANSLATORS: Under the addons dropdown. {query} is what was searched for.
+#: ui/setup_pages.py:413
+msgid "{n} match for “{query}”, picked ones first."
+msgid_plural "{n} matches for “{query}”, picked ones first."
+msgstr[0] "与“{query}”匹配的有 {n} 个，已选的排在前面。"
+
+#. TRANSLATORS: Under the addons dropdown. The list holds 25 at a time.
+#: ui/setup_pages.py:420
+msgid "Showing {shown} of {total}. Search to find the rest."
+msgstr "显示 {total} 个中的 {shown} 个。搜索以查找其余项目。"
+
+#. TRANSLATORS: Placeholder in the dropdowns once Everything is pressed.
+#: ui/setup_pages.py:433
+msgid "Everything is tracked"
+msgstr "已监控全部"
+
+#. TRANSLATORS: Button that opens a search box for the addons list.
+#. TRANSLATORS: Title of a small form for searching the addons list.
+#: ui/setup_pages.py:447 ui/setup_wizard.py:41
+msgid "Search addons"
+msgstr "搜索插件"
+
+#. TRANSLATORS: Button that clears the addons search.
+#: ui/setup_pages.py:451
+msgid "Clear search"
+msgstr "清除搜索"
+
+#. TRANSLATORS: Heading of the first wizard step.
+#: ui/setup_pages.py:460
+msgid "What should this board track?"
+msgstr "这个看板要监控什么？"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:462
+msgid "Mix and match. An addon in more than one pick is counted once."
+msgstr "可以自由组合。同时出现在多个选择中的插件只计一次。"
+
+#. TRANSLATORS: Button that tracks every addon, including ones added later.
+#: ui/setup_pages.py:468
+msgid "Everything"
+msgstr "全部"
+
+#. TRANSLATORS: Beside the Everything button once it is pressed.
+#: ui/setup_pages.py:473
+msgid "Press Everything again to pick by hand."
+msgstr "再按一次“全部”即可手动选择。"
+
+#. TRANSLATORS: Beside the Everything button.
+#: ui/setup_pages.py:475
+msgid "Or press Everything to track the whole status page."
+msgstr "或按“全部”监控整个状态页面。"
+
+#. TRANSLATORS: Wizard button, goes to the next step.
+#: ui/setup_pages.py:483 ui/setup_pages.py:548 ui/setup_pages.py:616
+msgid "Next"
+msgstr "下一步"
+
+#. TRANSLATORS: Shown when the bot lacks permissions in a picked channel. {channel} is a
+#. channel link and {permissions} a list of Discord permission names.
+#: ui/setup_pages.py:494
+msgid "Uptime Tracker can’t use {channel} yet. It is missing {permissions}."
+msgstr "Uptime Tracker 暂时无法使用 {channel}，缺少 {permissions} 权限。"
+
+#. TRANSLATORS: Under a channel picker. {permissions} is a list of Discord permission names.
+#: ui/setup_pages.py:504
+msgid "The bot needs {permissions} there. They are checked when you press Next."
+msgstr "机器人在那里需要 {permissions} 权限。按“下一步”时会进行检查。"
+
+#. TRANSLATORS: Placeholder in a channel picker.
+#: ui/setup_pages.py:529 ui/setup_pages.py:558
+msgid "Pick a channel…"
+msgstr "选择频道…"
+
+#. TRANSLATORS: Heading of the board channel step.
+#: ui/setup_pages.py:536
+msgid "Where should the board go?"
+msgstr "看板要放在哪里？"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:538
+msgid "The status board is posted here and kept up to date."
+msgstr "状态看板会发布在这里，并保持最新。"
+
+#. TRANSLATORS: Label above the channel picker.
+#: ui/setup_pages.py:541
+msgid "Channel"
+msgstr "频道"
+
+#. TRANSLATORS: Placeholder in the alert channel picker once No alerts is pressed.
+#. TRANSLATORS: Button that skips alerts for this setup.
+#: ui/setup_pages.py:558 ui/setup_pages.py:565 ui/setup_pages.py:664
+msgid "No alerts"
+msgstr "不要提醒"
+
+#. TRANSLATORS: Heading of the alerts step.
+#: ui/setup_pages.py:572
+msgid "Where should alerts go?"
+msgstr "提醒要发送到哪里？"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:574
+msgid "When one of the tracked addons goes down, and again when it is back."
+msgstr "当监控的插件出现故障时发送一次，恢复时再发送一次。"
+
+#. TRANSLATORS: Label above the alert channel picker.
+#: ui/setup_pages.py:577
+msgid "Alert channel"
+msgstr "提醒频道"
+
+#. TRANSLATORS: Shown once No alerts is pressed.
+#: ui/setup_pages.py:583
+msgid "No alerts will be sent. The board still updates by itself."
+msgstr "不会发送任何提醒。看板仍会自动更新。"
+
+#. TRANSLATORS: Beside the No alerts button.
+#: ui/setup_pages.py:587
+msgid "Or skip this and add alerts later."
+msgstr "也可以跳过这一步，稍后再添加提醒。"
+
+#. TRANSLATORS: Names the pinned panels. {panels} is a list of panel headings.
+#: ui/setup_pages.py:592
+msgid "Pinned panels: {panels}"
+msgstr "置顶面板：{panels}"
+
+#. TRANSLATORS: What else goes in an alert channel that tracks part of the list.
+#: ui/setup_pages.py:597
+msgid "Nothing else. The pinned panels come with alerts for everything."
+msgstr "没有其他内容。置顶面板只随监控全部的提醒提供。"
+
+#. TRANSLATORS: Read-only line on the alerts step: what gets posted.
+#. TRANSLATORS: What an alert channel gets, after "Sent".
+#: ui/setup_pages.py:601
+msgid "Sent"
+msgstr "发送内容"
+
+#: ui/setup_pages.py:601
+msgid "An outage message, then a recovery message"
+msgstr "先发故障消息，再发恢复消息"
+
+#. TRANSLATORS: Read-only line on the alerts step: what else the channel holds.
+#: ui/setup_pages.py:603
+msgid "Also kept here"
+msgstr "此处还保留"
+
+#. TRANSLATORS: Small print on the alerts step.
+#: ui/setup_pages.py:605
+msgid "Alerts have no other settings yet. No role pings, no per-event switches."
+msgstr "提醒暂时没有其他设置，没有身份组提及，也没有按事件的开关。"
+
+#. TRANSLATORS: Small print on the alerts step. Pin Messages is Discord's own name.
+#: ui/setup_pages.py:611
+msgid "With Pin Messages as well, the panels stay pinned at the top."
+msgstr "如果还有“置顶消息”权限，面板会一直置顶。"
+
+#. TRANSLATORS: Heading of the preview step.
+#: ui/setup_pages.py:636
+msgid "Here is your board"
+msgstr "这是你的看板"
+
+#. TRANSLATORS: Under that heading. {channel} is a channel link.
+#: ui/setup_pages.py:638
+msgid "Posted in {channel}. Live numbers from the status page."
+msgstr "发布在 {channel}。数据实时来自状态页面。"
+
+#. TRANSLATORS: Wizard button on the preview step, goes on to confirm.
+#: ui/setup_pages.py:643
+msgid "Looks good"
+msgstr "看起来不错"
+
+#. TRANSLATORS: Wizard button that saves changes to an existing setup.
+#: ui/setup_pages.py:675
+msgid "Save changes"
+msgstr "保存更改"
+
+#. TRANSLATORS: Wizard button that saves a new setup and posts its board.
+#: ui/setup_pages.py:677
+msgid "Save and post"
+msgstr "保存并发布"
+
+#. TRANSLATORS: Heading of the confirm step.
+#: ui/setup_pages.py:682
+msgid "Ready to save?"
+msgstr "准备好保存了吗？"
+
+#. TRANSLATORS: After saving. {board} is a channel link.
+#: ui/setup_pages.py:695
+msgid "Board posted in {board}. No alerts."
+msgstr "看板已发布在 {board}。无提醒。"
+
+#. TRANSLATORS: After saving. {board} and {alerts} are channel links.
+#: ui/setup_pages.py:698
+msgid "Board posted in {board}, alerts in {alerts}."
+msgstr "看板已发布在 {board}，提醒发送到 {alerts}。"
+
+#. TRANSLATORS: Heading after saving a setup.
+#: ui/setup_pages.py:703
+msgid "Saved"
+msgstr "已保存"
+
+#. TRANSLATORS: Small print after saving.
+#: ui/setup_pages.py:705
+msgid "It refreshes by itself. Run {command} again to edit it."
+msgstr "它会自动刷新。再次运行 {command} 即可编辑。"
+
+#. TRANSLATORS: Link button that opens the board message.
+#: ui/setup_pages.py:712
+msgid "Jump to board"
+msgstr "跳转到看板"
+
+#. TRANSLATORS: Button that closes the wizard after saving.
+#: ui/setup_pages.py:714
+msgid "Done"
+msgstr "完成"
+
+#. TRANSLATORS: Save refused at the per-server limit of boards.
+#: ui/setup_pages.py:725
+msgid "This server already has {limit} boards that track part of the list."
+msgstr "此服务器已有 {limit} 个只监控部分项目的看板。"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:728
+msgid "Nothing was saved. Remove one from the setups list, or track everything."
+msgstr "未保存任何内容。请从配置列表中移除一个，或改为监控全部。"
+
+#. TRANSLATORS: Save refused at the per-server limit of alert channels.
+#: ui/setup_pages.py:732
+msgid "This server already has {limit} alert channels that track part of the list."
+msgstr "此服务器已有 {limit} 个只监控部分项目的提醒频道。"
+
+#. TRANSLATORS: Under that heading. No alerts is the button of that name.
+#: ui/setup_pages.py:735
+msgid "Nothing was saved. Remove one from the setups list, or choose No alerts."
+msgstr "未保存任何内容。请从配置列表中移除一个，或选择“不要提醒”。"
+
+#. TRANSLATORS: Save refused. {channel} is a channel link.
+#: ui/setup_pages.py:738 ui/setup_pages.py:746
+msgid "Could not post in {channel}"
+msgstr "无法在 {channel} 发布"
+
+#. TRANSLATORS: Under that heading. {permissions} is a list of Discord permission names.
+#: ui/setup_pages.py:741
+msgid "Nothing was saved. Give the bot {permissions} there, then press Try again."
+msgstr "未保存任何内容。请在那里给机器人 {permissions} 权限，然后按“重试”。"
+
+#. TRANSLATORS: Save failed for a reason on Discord's side.
+#: ui/setup_pages.py:749
+msgid "Nothing was saved. Discord did not take the message. Try again in a minute."
+msgstr "未保存任何内容。Discord 没有接受这条消息。请过一分钟再试。"
+
+#. TRANSLATORS: Small print listing missing permissions.
+#: ui/setup_pages.py:754
+msgid "Missing: {permissions}"
+msgstr "缺少权限：{permissions}"
+
+#. TRANSLATORS: Wizard button that tries the save again.
+#: ui/setup_pages.py:760
+msgid "Try again"
+msgstr "重试"
+
+#. TRANSLATORS: Label of the search box. Matches part of an addon's name.
+#: ui/setup_wizard.py:46
+msgid "Name contains"
+msgstr "名称包含"
+
+#. TRANSLATORS: Reply when someone presses another member's setup wizard.
+#: ui/setup_wizard.py:112
+msgid "This setup belongs to someone else."
+msgstr "这个设置向导属于其他人。"
+
+#. TRANSLATORS: Shown when the setup wizard was left alone too long.
+#: ui/setup_wizard.py:152
+msgid "This setup timed out. Nothing more was saved."
+msgstr "设置已超时。没有再保存任何内容。"
+
+#. TRANSLATORS: {command} is a slash command such as /tracker setup.
+#: ui/setup_wizard.py:154
+msgid "Run {command} to start again."
+msgstr "运行 {command} 重新开始。"
+
+#. TRANSLATORS: Shown after Cancel in the setup wizard.
+#: ui/setup_wizard.py:252
+msgid "Setup cancelled. Nothing was saved."
+msgstr "已取消设置。未保存任何内容。"
+
+#. TRANSLATORS: Fills {name} in "Removed the setup for {name}."
+#: ui/setup_wizard.py:282
+msgid "everything"
+msgstr "全部"

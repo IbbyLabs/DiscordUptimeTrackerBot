@@ -31,6 +31,9 @@ SOURCES = (
     "ui/kit.py",
     "incidents.py",
     "panels.py",
+    "channel_access.py",
+    "ui/setup_wizard.py",
+    "ui/setup_pages.py",
 )
 KEYWORDS = {**DEFAULT_KEYWORDS, "_L": None}
 
@@ -86,6 +89,14 @@ ALLOWED = {
     "/?subscribe=1", "/incidents",
     # the stored prefix of a board or alert filter
     "group:", "host:",
+    # Discord permission flags, read by attribute name
+    "view_channel", "send_messages", "send_messages_in_threads", "read_message_history",
+    # the setup wizard's page names and the custom ids of its components
+    "list", "scope", "board", "alerts", "preview", "confirm", "confirm_remove", "saved",
+    "failed", "closed", "wizard_edit_", "wizard_remove_", "wizard_pick_", "wizard_search_",
+    "wizard_clear_", "SetupWizard", "WizardState",
+    # a slash command, which Discord does not translate
+    "`/tracker setup`",
     # status codes inside check errors, read by pattern
     r"status=(\d{3})", r"^HTTP \d{3}$",
 }

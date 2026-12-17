@@ -402,9 +402,13 @@ class FakeInteraction:
     def __init__(self, channel: FakeChannel, perms: discord.Permissions | None = None) -> None:
         self.guild = SimpleNamespace(id=1)
         self.guild_id = 1
-        self.app_permissions = perms if perms is not None else discord.Permissions(view_channel=True, send_messages=True)
+        self.app_permissions = perms if perms is not None else discord.Permissions(
+            view_channel=True, send_messages=True, read_message_history=True
+        )
         self.channel = channel
         self.channel_id = channel.id
+        self.user = SimpleNamespace(id=5, guild_permissions=discord.Permissions(manage_guild=True))
+        self.client = SimpleNamespace(config=_config())
         self.replies: list[Any] = []
         outer = self
 
@@ -494,14 +498,13 @@ def test_setup_with_an_unknown_name_refuses_and_suggests_the_closest() -> None:
     assert "Cinemata" in reply and "Cinemeta" in reply
 
 
-def test_setup_without_a_service_still_posts_the_full_board() -> None:
+def test_setup_without_a_service_opens_the_wizard_and_posts_nothing() -> None:
     cog, db, channel = _command_cog()
+    cog.last_status = DATA
     interaction = FakeInteraction(channel)
     asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), None))
-    assert db.tracked == [("1", "50", "777")]
-    assert "TorBox" in _body(channel.sent[0]["view"]) or "Debrid Services" in _body(
-        channel.sent[0]["view"]
-    )
+    assert db.tracked == [] and channel.sent == []
+    assert "What should this board track?" in _body(interaction.replies[-1])
 
 
 def test_alert_setup_stores_the_service_and_rejects_an_unknown_one() -> None:
@@ -868,23 +871,21 @@ def test_rerunning_a_saved_service_at_the_cap_is_allowed() -> None:
     assert len(channel.sent) == 1
 
 
-def test_the_server_wide_setup_is_never_blocked_at_the_cap() -> None:
+def test_the_server_wide_alerts_are_never_blocked_at_the_cap() -> None:
     cog, db, channel = _command_cog()
-    db.board_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
     db.alert_rows = _rows(uptime.MAX_SINGLE_SERVICE_SETUPS)
-    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, FakeInteraction(channel)), None))
     asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, FakeInteraction(channel)), None))
-    assert db.tracked == [("1", "50", "777")]
     assert db.alerts == [("1", "50", None, None)]
 
 
 def test_setup_in_a_channel_the_bot_cannot_see_says_so_and_saves_nothing() -> None:
     cog, db, channel = _command_cog()
     interaction = FakeInteraction(channel, discord.Permissions.none())
-    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), None))
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), "Cinemeta"))
     assert channel.sent == [] and db.tracked == []
     reply = _body(interaction.replies[-1])
-    assert "can’t post in this channel" in reply and "Send Messages" in reply
+    assert "can’t post in this channel" in reply
+    assert "View Channel, Send Messages and Read Message History" in reply
 
 
 def test_setup_turns_a_refused_board_post_into_the_same_notice() -> None:
@@ -895,7 +896,7 @@ def test_setup_turns_a_refused_board_post_into_the_same_notice() -> None:
 
     channel.send = refuse  # type: ignore[method-assign]
     interaction = FakeInteraction(channel)
-    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), None))
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), "Cinemeta"))
     assert db.tracked == []
     assert "can’t post in this channel" in _body(interaction.replies[-1])
 

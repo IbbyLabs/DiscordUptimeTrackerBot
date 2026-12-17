@@ -525,10 +525,6 @@ msgstr "Algo deu errado."
 msgid "Try again in a minute."
 msgstr "Tente de novo em um minuto."
 
-#: cogs/uptime.py:1588
-msgid "Create a live uptime tracker message"
-msgstr "Criar uma mensagem de monitor de disponibilidade ao vivo"
-
 #: cogs/uptime.py:1600 cogs/uptime.py:1645 cogs/uptime.py:1656
 #: cogs/uptime.py:1667 cogs/uptime.py:1804 cogs/uptime.py:1868
 #: cogs/uptime.py:1912 cogs/uptime.py:1941
@@ -1036,9 +1032,6 @@ msgstr "respondendo desde {time}"
 msgid "under a minute"
 msgstr "menos de um minuto"
 
-msgid "Only show this service. Leave empty for the whole board."
-msgstr "Mostrar só este serviço. Deixe vazio para o painel completo."
-
 msgid "Only send alerts for this service. Leave empty for every service."
 msgstr "Enviar alertas só deste serviço. Deixe vazio para todos os serviços."
 
@@ -1111,5 +1104,543 @@ msgstr[2] "{count} configurações de alertas para serviços específicos contin
 msgid "I can’t post in this channel."
 msgstr "Não consigo postar neste canal."
 
-msgid "Give Uptime Tracker View Channel and Send Messages here, or run this in another channel."
-msgstr "Dê ao Uptime Tracker as permissões Ver canal e Enviar mensagens aqui, ou use o comando em outro canal."
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:33
+msgid "View Channel"
+msgstr "Ver canal"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:35
+msgid "Send Messages"
+msgstr "Enviar mensagens"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:37
+msgid "Send Messages in Threads"
+msgstr "Enviar mensagens em tópicos"
+
+#. TRANSLATORS: Discord's own name for a permission. Use the name Discord shows in your language.
+#: channel_access.py:39
+msgid "Read Message History"
+msgstr "Ver histórico de mensagens"
+
+#. TRANSLATORS: Joins the last item of a list: "View Channel, Send Messages and Pin Messages".
+#: channel_access.py:80
+msgid "{items} and {last}"
+msgstr "{items} e {last}"
+
+#. TRANSLATORS: Second line of the reply when the bot cannot post in a channel.
+#. {permissions} is a list of Discord permission names.
+#: cogs/uptime.py:1617
+msgid "Give Uptime Tracker {permissions} here, or run this in another channel."
+msgstr "Dê ao Uptime Tracker estas permissões aqui: {permissions}. Ou use o comando em outro canal."
+
+#: cogs/uptime.py:2012
+msgid "Set up a live status board and its alerts"
+msgstr "Configurar um painel de status ao vivo e seus alertas"
+
+#: cogs/uptime.py:2014
+msgid "Post a board for this service here. Leave empty to open the guided setup."
+msgstr "Postar aqui um painel deste serviço. Deixe vazio para abrir a configuração guiada."
+
+#. TRANSLATORS: Wizard step title: "Step 1 of 5 · What to track".
+#: ui/setup_pages.py:46
+msgid "What to track"
+msgstr "O que acompanhar"
+
+#. TRANSLATORS: Wizard step title, the channel the status board goes in.
+#. TRANSLATORS: Row label on the confirm step.
+#: ui/setup_pages.py:48 ui/setup_pages.py:669
+msgid "Board"
+msgstr "Painel"
+
+#. TRANSLATORS: Wizard step title, the channel alerts go in.
+#. TRANSLATORS: Row label on the confirm step.
+#: ui/setup_pages.py:50 ui/setup_pages.py:671
+msgid "Alerts"
+msgstr "Alertas"
+
+#. TRANSLATORS: Wizard step title, a look at the board before it is posted.
+#: ui/setup_pages.py:52
+msgid "Preview"
+msgstr "Prévia"
+
+#. TRANSLATORS: Wizard step title, the last check before saving.
+#: ui/setup_pages.py:54
+msgid "Confirm"
+msgstr "Confirmar"
+
+#. TRANSLATORS: Label above a dropdown of service groups, such as "Debrid Services".
+#: ui/setup_pages.py:58
+msgid "Types"
+msgstr "Tipos"
+
+#. TRANSLATORS: Label above a dropdown of who hosts the addons, such as "ElfHosted".
+#: ui/setup_pages.py:60
+msgid "Hosters"
+msgstr "Hosts"
+
+#. TRANSLATORS: Label above a dropdown of individual addons.
+#: ui/setup_pages.py:62
+msgid "Single addons"
+msgstr "Addons individuais"
+
+#. TRANSLATORS: Placeholder in the Types dropdown.
+#: ui/setup_pages.py:66
+msgid "Pick types…"
+msgstr "Escolha tipos…"
+
+#. TRANSLATORS: Placeholder in the Hosters dropdown.
+#: ui/setup_pages.py:68
+msgid "Pick hosters…"
+msgstr "Escolha hosts…"
+
+#. TRANSLATORS: Placeholder in the Single addons dropdown.
+#: ui/setup_pages.py:70
+msgid "Pick addons…"
+msgstr "Escolha addons…"
+
+#. TRANSLATORS: Wizard button, goes to the previous step.
+#: ui/setup_pages.py:234
+msgid "Back"
+msgstr "Voltar"
+
+#. TRANSLATORS: Wizard button, leaves without saving.
+#: ui/setup_pages.py:240
+msgid "Cancel"
+msgstr "Cancelar"
+
+#. TRANSLATORS: Small print at the top of each wizard page: "Step 1 of 5 · What to track".
+#: ui/setup_pages.py:247
+msgid "Step {step} of {total} · {title}"
+msgstr "Etapa {step} de {total} · {title}"
+
+#. TRANSLATORS: Summary when every addon is tracked. {n} is how many there are now.
+#: ui/setup_pages.py:260
+msgid "Tracking **everything**: {n} addon, and new ones as they appear"
+msgid_plural "Tracking **everything**: all {n} addons, and new ones as they appear"
+msgstr[0] "Acompanhando **tudo**: {n} addon, e os novos conforme aparecerem"
+msgstr[1] "Acompanhando **tudo**: todos os {n} addons, e os novos conforme aparecerem"
+msgstr[2] "Acompanhando **tudo**: todos os {n} addons, e os novos conforme aparecerem"
+
+#. TRANSLATORS: Under the dropdowns before anything is picked.
+#: ui/setup_pages.py:266
+msgid "Nothing picked yet."
+msgstr "Nada escolhido ainda."
+
+#. TRANSLATORS: Ends a cut-short list of picks: "and 3 more".
+#: ui/setup_pages.py:275
+msgid "and {n} more"
+msgid_plural "and {n} more"
+msgstr[0] "e mais {n}"
+msgstr[1] "e mais {n}"
+msgstr[2] "e mais {n}"
+
+#. TRANSLATORS: Summary of the picks. Overlapping picks are counted once in {n}.
+#: ui/setup_pages.py:279
+msgid "Tracking **{n} addon**: {picks}"
+msgid_plural "Tracking **{n} addons**: {picks}"
+msgstr[0] "Acompanhando **{n} addon**: {picks}"
+msgstr[1] "Acompanhando **{n} addons**: {picks}"
+msgstr[2] "Acompanhando **{n} addons**: {picks}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:286
+msgid "Tracking everything"
+msgstr "Acompanhando tudo"
+
+#. TRANSLATORS: Under a setup on the setups list. {name} names its picks.
+#: ui/setup_pages.py:290
+msgid "Tracking {name}"
+msgstr "Acompanhando {name}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:293
+msgid "alerts in {channel}"
+msgstr "alertas em {channel}"
+
+#. TRANSLATORS: Under a setup on the setups list.
+#: ui/setup_pages.py:298
+msgid "no alerts"
+msgstr "sem alertas"
+
+#. TRANSLATORS: Under a setup on the setups list that has alerts and no board.
+#: ui/setup_pages.py:301
+msgid "alerts only, no board"
+msgstr "só alertas, sem painel"
+
+#. TRANSLATORS: Heading of the list of this server's boards and alerts.
+#: ui/setup_pages.py:309
+msgid "Tracker setups"
+msgstr "Configurações do tracker"
+
+#: ui/setup_pages.py:310
+msgid "{n} in this server · each one is a board plus its alerts"
+msgid_plural "{n} in this server · each one is a board plus its alerts"
+msgstr[0] "{n} neste servidor · cada uma é um painel com seus alertas"
+msgstr[1] "{n} neste servidor · cada uma é um painel com seus alertas"
+msgstr[2] "{n} neste servidor · cada uma é um painel com seus alertas"
+
+#. TRANSLATORS: After removing a setup. {name} names what it tracked.
+#: ui/setup_pages.py:317
+msgid "Removed the setup for {name}."
+msgstr "Configuração de {name} removida."
+
+#. TRANSLATORS: Button beside a setup on the setups list.
+#: ui/setup_pages.py:326
+msgid "Edit"
+msgstr "Editar"
+
+#. TRANSLATORS: Button beside a setup on the setups list.
+#: ui/setup_pages.py:329 ui/setup_pages.py:368
+msgid "Remove"
+msgstr "Remover"
+
+#. TRANSLATORS: On the setups list once the last one is removed.
+#: ui/setup_pages.py:335
+msgid "No setups in this server yet."
+msgstr "Ainda não há configurações neste servidor."
+
+#. TRANSLATORS: Button on the setups list, starts the wizard for a new board.
+#: ui/setup_pages.py:338
+msgid "New setup"
+msgstr "Nova configuração"
+
+#. TRANSLATORS: Button on the setups list, shows the previous few.
+#: ui/setup_pages.py:342
+msgid "Previous"
+msgstr "Anteriores"
+
+#. TRANSLATORS: Button on the setups list, shows the next few.
+#: ui/setup_pages.py:345
+msgid "More"
+msgstr "Mais"
+
+#. TRANSLATORS: Button that closes the setups list.
+#: ui/setup_pages.py:348
+msgid "Close"
+msgstr "Fechar"
+
+#. TRANSLATORS: Asked before removing a setup. {channel} is a channel link.
+#: ui/setup_pages.py:357
+msgid "Remove the {channel} setup?"
+msgstr "Remover a configuração de {channel}?"
+
+#. TRANSLATORS: Under the remove question.
+#: ui/setup_pages.py:361
+msgid "The board message there is deleted and its alerts stop."
+msgstr "A mensagem do painel nesse canal é apagada e os alertas param."
+
+#. TRANSLATORS: Under the remove question, for a setup with alerts and no board.
+#: ui/setup_pages.py:363
+msgid "Its alerts stop."
+msgstr "Os alertas param."
+
+#. TRANSLATORS: Button that backs out of removing a setup.
+#: ui/setup_pages.py:371
+msgid "Keep it"
+msgstr "Manter"
+
+#. TRANSLATORS: Beside an option in the Types and Hosters dropdowns.
+#: ui/setup_pages.py:385 ui/setup_pages.py:390
+msgid "{n} addon"
+msgid_plural "{n} addons"
+msgstr[0] "{n} addon"
+msgstr[1] "{n} addons"
+msgstr[2] "{n} addons"
+
+#. TRANSLATORS: Under a dropdown label when the status page lists none of that kind.
+#: ui/setup_pages.py:406
+msgid "None on the status page."
+msgstr "Nenhum na página de status."
+
+#. TRANSLATORS: Under the addons dropdown. {query} is what was searched for.
+#: ui/setup_pages.py:413
+msgid "{n} match for “{query}”, picked ones first."
+msgid_plural "{n} matches for “{query}”, picked ones first."
+msgstr[0] "{n} resultado para “{query}”, com os escolhidos primeiro."
+msgstr[1] "{n} resultados para “{query}”, com os escolhidos primeiro."
+msgstr[2] "{n} resultados para “{query}”, com os escolhidos primeiro."
+
+#. TRANSLATORS: Under the addons dropdown. The list holds 25 at a time.
+#: ui/setup_pages.py:420
+msgid "Showing {shown} of {total}. Search to find the rest."
+msgstr "Mostrando {shown} de {total}. Pesquise para encontrar o resto."
+
+#. TRANSLATORS: Placeholder in the dropdowns once Everything is pressed.
+#: ui/setup_pages.py:433
+msgid "Everything is tracked"
+msgstr "Tudo está sendo acompanhado"
+
+#. TRANSLATORS: Button that opens a search box for the addons list.
+#. TRANSLATORS: Title of a small form for searching the addons list.
+#: ui/setup_pages.py:447 ui/setup_wizard.py:41
+msgid "Search addons"
+msgstr "Pesquisar addons"
+
+#. TRANSLATORS: Button that clears the addons search.
+#: ui/setup_pages.py:451
+msgid "Clear search"
+msgstr "Limpar pesquisa"
+
+#. TRANSLATORS: Heading of the first wizard step.
+#: ui/setup_pages.py:460
+msgid "What should this board track?"
+msgstr "O que este painel deve acompanhar?"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:462
+msgid "Mix and match. An addon in more than one pick is counted once."
+msgstr "Combine à vontade. Um addon que aparece em mais de uma escolha conta uma vez só."
+
+#. TRANSLATORS: Button that tracks every addon, including ones added later.
+#: ui/setup_pages.py:468
+msgid "Everything"
+msgstr "Tudo"
+
+#. TRANSLATORS: Beside the Everything button once it is pressed.
+#: ui/setup_pages.py:473
+msgid "Press Everything again to pick by hand."
+msgstr "Pressione Tudo de novo para escolher manualmente."
+
+#. TRANSLATORS: Beside the Everything button.
+#: ui/setup_pages.py:475
+msgid "Or press Everything to track the whole status page."
+msgstr "Ou pressione Tudo para acompanhar a página de status inteira."
+
+#. TRANSLATORS: Wizard button, goes to the next step.
+#: ui/setup_pages.py:483 ui/setup_pages.py:548 ui/setup_pages.py:616
+msgid "Next"
+msgstr "Próximo"
+
+#. TRANSLATORS: Shown when the bot lacks permissions in a picked channel. {channel} is a
+#. channel link and {permissions} a list of Discord permission names.
+#: ui/setup_pages.py:494
+msgid "Uptime Tracker can’t use {channel} yet. It is missing {permissions}."
+msgstr "O Uptime Tracker ainda não pode usar {channel}. Permissões faltando: {permissions}."
+
+#. TRANSLATORS: Under a channel picker. {permissions} is a list of Discord permission names.
+#: ui/setup_pages.py:504
+msgid "The bot needs {permissions} there. They are checked when you press Next."
+msgstr "O bot precisa destas permissões nesse canal: {permissions}. Elas são verificadas quando você pressiona Próximo."
+
+#. TRANSLATORS: Placeholder in a channel picker.
+#: ui/setup_pages.py:529 ui/setup_pages.py:558
+msgid "Pick a channel…"
+msgstr "Escolha um canal…"
+
+#. TRANSLATORS: Heading of the board channel step.
+#: ui/setup_pages.py:536
+msgid "Where should the board go?"
+msgstr "Onde o painel deve ficar?"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:538
+msgid "The status board is posted here and kept up to date."
+msgstr "O painel de status é postado aqui e mantido atualizado."
+
+#. TRANSLATORS: Label above the channel picker.
+#: ui/setup_pages.py:541
+msgid "Channel"
+msgstr "Canal"
+
+#. TRANSLATORS: Placeholder in the alert channel picker once No alerts is pressed.
+#. TRANSLATORS: Button that skips alerts for this setup.
+#: ui/setup_pages.py:558 ui/setup_pages.py:565 ui/setup_pages.py:664
+msgid "No alerts"
+msgstr "Sem alertas"
+
+#. TRANSLATORS: Heading of the alerts step.
+#: ui/setup_pages.py:572
+msgid "Where should alerts go?"
+msgstr "Para onde os alertas devem ir?"
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:574
+msgid "When one of the tracked addons goes down, and again when it is back."
+msgstr "Quando um dos addons acompanhados cai, e de novo quando ele volta."
+
+#. TRANSLATORS: Label above the alert channel picker.
+#: ui/setup_pages.py:577
+msgid "Alert channel"
+msgstr "Canal de alertas"
+
+#. TRANSLATORS: Shown once No alerts is pressed.
+#: ui/setup_pages.py:583
+msgid "No alerts will be sent. The board still updates by itself."
+msgstr "Nenhum alerta será enviado. O painel continua se atualizando sozinho."
+
+#. TRANSLATORS: Beside the No alerts button.
+#: ui/setup_pages.py:587
+msgid "Or skip this and add alerts later."
+msgstr "Ou pule esta etapa e adicione alertas depois."
+
+#. TRANSLATORS: Names the pinned panels. {panels} is a list of panel headings.
+#: ui/setup_pages.py:592
+msgid "Pinned panels: {panels}"
+msgstr "Painéis fixados: {panels}"
+
+#. TRANSLATORS: What else goes in an alert channel that tracks part of the list.
+#: ui/setup_pages.py:597
+msgid "Nothing else. The pinned panels come with alerts for everything."
+msgstr "Nada mais. Os painéis fixados vêm com os alertas de tudo."
+
+#. TRANSLATORS: Read-only line on the alerts step: what gets posted.
+#. TRANSLATORS: What an alert channel gets, after "Sent".
+#: ui/setup_pages.py:601
+msgid "Sent"
+msgstr "O que é enviado"
+
+#: ui/setup_pages.py:601
+msgid "An outage message, then a recovery message"
+msgstr "Uma mensagem de indisponibilidade e depois uma de recuperação"
+
+#. TRANSLATORS: Read-only line on the alerts step: what else the channel holds.
+#: ui/setup_pages.py:603
+msgid "Also kept here"
+msgstr "Também fica aqui"
+
+#. TRANSLATORS: Small print on the alerts step.
+#: ui/setup_pages.py:605
+msgid "Alerts have no other settings yet. No role pings, no per-event switches."
+msgstr "Os alertas ainda não têm outras configurações. Sem menção de cargos, sem opções por evento."
+
+#. TRANSLATORS: Small print on the alerts step. Pin Messages is Discord's own name.
+#: ui/setup_pages.py:611
+msgid "With Pin Messages as well, the panels stay pinned at the top."
+msgstr "Com Fixar mensagens também, os painéis ficam fixados no topo."
+
+#. TRANSLATORS: Heading of the preview step.
+#: ui/setup_pages.py:636
+msgid "Here is your board"
+msgstr "Este é o seu painel"
+
+#. TRANSLATORS: Under that heading. {channel} is a channel link.
+#: ui/setup_pages.py:638
+msgid "Posted in {channel}. Live numbers from the status page."
+msgstr "Postado em {channel}. Números ao vivo da página de status."
+
+#. TRANSLATORS: Wizard button on the preview step, goes on to confirm.
+#: ui/setup_pages.py:643
+msgid "Looks good"
+msgstr "Tudo certo"
+
+#. TRANSLATORS: Wizard button that saves changes to an existing setup.
+#: ui/setup_pages.py:675
+msgid "Save changes"
+msgstr "Salvar alterações"
+
+#. TRANSLATORS: Wizard button that saves a new setup and posts its board.
+#: ui/setup_pages.py:677
+msgid "Save and post"
+msgstr "Salvar e postar"
+
+#. TRANSLATORS: Heading of the confirm step.
+#: ui/setup_pages.py:682
+msgid "Ready to save?"
+msgstr "Pronto para salvar?"
+
+#. TRANSLATORS: After saving. {board} is a channel link.
+#: ui/setup_pages.py:695
+msgid "Board posted in {board}. No alerts."
+msgstr "Painel postado em {board}. Sem alertas."
+
+#. TRANSLATORS: After saving. {board} and {alerts} are channel links.
+#: ui/setup_pages.py:698
+msgid "Board posted in {board}, alerts in {alerts}."
+msgstr "Painel postado em {board}, alertas em {alerts}."
+
+#. TRANSLATORS: Heading after saving a setup.
+#: ui/setup_pages.py:703
+msgid "Saved"
+msgstr "Salvo"
+
+#. TRANSLATORS: Small print after saving.
+#: ui/setup_pages.py:705
+msgid "It refreshes by itself. Run {command} again to edit it."
+msgstr "Ele se atualiza sozinho. Execute {command} de novo para editá-lo."
+
+#. TRANSLATORS: Link button that opens the board message.
+#: ui/setup_pages.py:712
+msgid "Jump to board"
+msgstr "Ir para o painel"
+
+#. TRANSLATORS: Button that closes the wizard after saving.
+#: ui/setup_pages.py:714
+msgid "Done"
+msgstr "Concluído"
+
+#. TRANSLATORS: Save refused at the per-server limit of boards.
+#: ui/setup_pages.py:725
+msgid "This server already has {limit} boards that track part of the list."
+msgstr "Este servidor já tem {limit} painéis que acompanham parte da lista."
+
+#. TRANSLATORS: Under that heading.
+#: ui/setup_pages.py:728
+msgid "Nothing was saved. Remove one from the setups list, or track everything."
+msgstr "Nada foi salvo. Remova um da lista de configurações ou acompanhe tudo."
+
+#. TRANSLATORS: Save refused at the per-server limit of alert channels.
+#: ui/setup_pages.py:732
+msgid "This server already has {limit} alert channels that track part of the list."
+msgstr "Este servidor já tem {limit} canais de alertas que acompanham parte da lista."
+
+#. TRANSLATORS: Under that heading. No alerts is the button of that name.
+#: ui/setup_pages.py:735
+msgid "Nothing was saved. Remove one from the setups list, or choose No alerts."
+msgstr "Nada foi salvo. Remova um da lista de configurações ou escolha Sem alertas."
+
+#. TRANSLATORS: Save refused. {channel} is a channel link.
+#: ui/setup_pages.py:738 ui/setup_pages.py:746
+msgid "Could not post in {channel}"
+msgstr "Não foi possível postar em {channel}"
+
+#. TRANSLATORS: Under that heading. {permissions} is a list of Discord permission names.
+#: ui/setup_pages.py:741
+msgid "Nothing was saved. Give the bot {permissions} there, then press Try again."
+msgstr "Nada foi salvo. Dê ao bot estas permissões nesse canal: {permissions} e depois pressione Tentar de novo."
+
+#. TRANSLATORS: Save failed for a reason on Discord's side.
+#: ui/setup_pages.py:749
+msgid "Nothing was saved. Discord did not take the message. Try again in a minute."
+msgstr "Nada foi salvo. O Discord não aceitou a mensagem. Tente de novo em um minuto."
+
+#. TRANSLATORS: Small print listing missing permissions.
+#: ui/setup_pages.py:754
+msgid "Missing: {permissions}"
+msgstr "Permissões faltando: {permissions}"
+
+#. TRANSLATORS: Wizard button that tries the save again.
+#: ui/setup_pages.py:760
+msgid "Try again"
+msgstr "Tentar de novo"
+
+#. TRANSLATORS: Label of the search box. Matches part of an addon's name.
+#: ui/setup_wizard.py:46
+msgid "Name contains"
+msgstr "O nome contém"
+
+#. TRANSLATORS: Reply when someone presses another member's setup wizard.
+#: ui/setup_wizard.py:112
+msgid "This setup belongs to someone else."
+msgstr "Esta configuração é de outra pessoa."
+
+#. TRANSLATORS: Shown when the setup wizard was left alone too long.
+#: ui/setup_wizard.py:152
+msgid "This setup timed out. Nothing more was saved."
+msgstr "O tempo desta configuração acabou. Nada mais foi salvo."
+
+#. TRANSLATORS: {command} is a slash command such as /tracker setup.
+#: ui/setup_wizard.py:154
+msgid "Run {command} to start again."
+msgstr "Execute {command} para começar de novo."
+
+#. TRANSLATORS: Shown after Cancel in the setup wizard.
+#: ui/setup_wizard.py:252
+msgid "Setup cancelled. Nothing was saved."
+msgstr "Configuração cancelada. Nada foi salvo."
+
+#. TRANSLATORS: Fills {name} in "Removed the setup for {name}."
+#: ui/setup_wizard.py:282
+msgid "everything"
+msgstr "tudo"

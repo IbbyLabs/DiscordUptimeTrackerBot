@@ -15,6 +15,8 @@ from discord.ext import commands, tasks
 if TYPE_CHECKING:
     from bot import DiscordUptimeTrackerBot
 
+import channel_access
+import scopes
 import status_api
 from panels import build_panel_specs
 from i18n import Translator, has_catalogue, translator_for
@@ -24,11 +26,13 @@ from incidents import (
     alertable_rows,
     build_page_incident_messages,
     filter_alert_plan,
+    filter_alert_plan_to_scope,
     format_page_incidents,
     incident_history_note,
     plan_page_incident_alerts,
     visible_service_keys,
 )
+import setups
 from tracker_db import GUILD_SETTING_FIELDS
 
 from ui.kit import (
@@ -55,10 +59,11 @@ from ui.status_layout import (
     StatusLayout,
     _state_word,
 )
+from ui.setup_wizard import SetupWizard
 
 log = logging.getLogger("uptimebot.cogs.uptime")
 
-MAX_SINGLE_SERVICE_SETUPS = 10
+MAX_SINGLE_SERVICE_SETUPS = scopes.MAX_SCOPED_SETUPS
 
 # How far back to look for the pin notice. Discord posts it immediately after
 # the pin, so anything beyond the newest few messages is a different pin.
@@ -216,16 +221,22 @@ def can_manage_guild():
     """
 
     def predicate(interaction: discord.Interaction) -> bool:
-        config = getattr(interaction.client, "config", None)
-        owner_id = getattr(config, "BOT_OWNER_ID", None) if config else None
-        if owner_id is not None and interaction.user.id == owner_id:
-            return True
-        perms = getattr(interaction.user, "guild_permissions", None)
-        if perms and perms.manage_guild:
+        if may_manage_guild(interaction):
             return True
         raise MissingManageGuild()
 
     return app_commands.check(predicate)
+
+
+def may_manage_guild(interaction: discord.Interaction) -> bool:
+    """Manage Server, or the instance owner. Shared by the command check and the wizard."""
+
+    config = getattr(interaction.client, "config", None)
+    owner_id = getattr(config, "BOT_OWNER_ID", None) if config else None
+    if owner_id is not None and interaction.user.id == owner_id:
+        return True
+    perms = getattr(interaction.user, "guild_permissions", None)
+    return bool(perms and perms.manage_guild)
 
 
 def _permission_name(permission: str) -> str:
@@ -1199,9 +1210,7 @@ class UptimeCog(commands.Cog):
         attempted: set[str] = set()
         delivered: set[str] = set()
         for item in channels:
-            channel_plan = filter_alert_plan(
-                plan, item.get("service"), item.get("service_name")
-            )
+            channel_plan = self.alert_plan_for(plan, item)
             if not channel_plan["open"] and not channel_plan["close"]:
                 continue
             channel = await self.resolve_tracker_channel(int(item["channel_id"]))
@@ -1227,6 +1236,36 @@ class UptimeCog(commands.Cog):
         if undelivered:
             log.warning("Alerts not delivered to any channel, retrying next cycle: %s", sorted(undelivered))
         return sent, undelivered
+
+    def alert_plan_for(self, plan: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
+        """The part of a plan one alert channel hears about.
+
+        A server-wide channel or one following a single group or service is
+        filtered as it always was. A hoster or a mix is resolved against the
+        last feed, so a service the hoster adds is announced without a change.
+        """
+
+        if scopes.is_everything(item) or scopes.is_legacy_target(item):
+            return filter_alert_plan(plan, item.get("service"), item.get("service_name"))
+        keys = scopes.row_keys(item)
+        if not keys:
+            log.error(
+                "An alert setup has no readable scope, so it hears nothing guild=%s service=%s",
+                item.get("guild_id"), item.get("service"),
+                extra={"guild_id": item.get("guild_id"), "service": item.get("service")},
+            )
+            return {**plan, "open": [], "close": [], "all_clear": False}
+        data = self.last_status
+        if data is None:
+            log.warning(
+                "No feed to resolve a scoped alert channel against,"
+                " so only its groups and services match guild=%s service=%s",
+                item.get("guild_id"), item.get("service"),
+                extra={"guild_id": item.get("guild_id"), "service": item.get("service")},
+            )
+        members = visible_service_keys(scopes.resolve((data or {}).get("services") or [], keys))
+        return filter_alert_plan_to_scope(plan, keys, members)
+
     async def panel_jump_url(self, guild_id: str, panel: str) -> str | None:
         """A link straight to a pinned panel, or None when there is not one."""
 
@@ -1427,6 +1466,7 @@ class UptimeCog(commands.Cog):
             str(channel_id),
             str(new_message.id),
             *self._board_key(item or {}),
+            **self._scope_kwargs(item or {}),
         )
         log.info(
             "Replaced the embed tracker message in channel %s with a components message",
@@ -1488,6 +1528,7 @@ class UptimeCog(commands.Cog):
                     str(channel_id),
                     str(new_message.id),
                     *self._board_key(item),
+                    **self._scope_kwargs(item),
                 )
                 updated += 1
             except discord.HTTPException as exc:
@@ -1558,12 +1599,12 @@ class UptimeCog(commands.Cog):
     @staticmethod
     def bot_can_post(interaction: discord.Interaction) -> bool:
         """Whether the bot may see and post in the channel a command was run in."""
-        perms = interaction.app_permissions
         in_thread = isinstance(interaction.channel, discord.Thread)
-        send = perms.send_messages_in_threads if in_thread else perms.send_messages
-        return bool(perms.view_channel and send)
+        return not channel_access.missing_in(interaction.app_permissions, in_thread)
 
-    def no_access_notice(self, settings: dict[str, Any]) -> NoticeLayout:
+    def no_access_notice(
+        self, settings: dict[str, Any], in_thread: bool = False
+    ) -> NoticeLayout:
         _ = settings["translate"]
         return self.notice(
             # TRANSLATORS: Reply when the bot cannot see or post in the channel the command was run in.
@@ -1571,9 +1612,11 @@ class UptimeCog(commands.Cog):
             settings,
             warn=True,
             # TRANSLATORS: Second line of the reply when the bot cannot post in a channel.
+            # {permissions} is a list of Discord permission names.
             detail=_(
-                "Give Uptime Tracker View Channel and Send Messages here, "
-                "or run this in another channel."
+                "Give Uptime Tracker {permissions} here, or run this in another channel."
+            ).format(
+                permissions=channel_access.permission_text(channel_access.required(in_thread), _)
             ),
         )
 
@@ -1781,6 +1824,13 @@ class UptimeCog(commands.Cog):
         return service, str(item.get("service_name") or service.partition(":")[2])
 
     @staticmethod
+    def _scope_kwargs(item: dict[str, Any]) -> dict[str, Any]:
+        """The keys of a mixed board, as an upsert keyword. Empty for every other board."""
+
+        scope = item.get("scope")
+        return {"scope": scope} if scope else {}
+
+    @staticmethod
     def _single_service_cap_hit(rows: list[dict[str, Any]], key: str) -> bool:
         """True when a new single-service setup would pass the cap; a saved one is replaced, never blocked."""
 
@@ -1795,6 +1845,8 @@ class UptimeCog(commands.Cog):
         service = str(item.get("service") or "")
         if not service:
             return StatusLayout(self, data, **settings)
+        if not scopes.is_legacy_target(item):
+            return self._scoped_board(data, item, settings)
         kind, _sep, value = service.partition(":")
         board_key = (str(item.get("guild_id")), service)
         warned = self.__dict__.setdefault("_missing_boards", set())
@@ -1826,6 +1878,38 @@ class UptimeCog(commands.Cog):
                 extra={"guild_id": board_key[0], "service": service},
             )
         name = str(item.get("service_name") or value or service)
+        return StatusLayout(self, data, missing=name, board=True, **settings)
+
+    def _scoped_board(
+        self, data: StatusData, item: dict[str, Any], settings: dict[str, Any]
+    ) -> StatusLayout:
+        """A board for a hoster or a mix, resolved against this feed."""
+
+        service = str(item.get("service") or "")
+        keys = scopes.row_keys(item)
+        services = data.get("services") or []
+        board_key = (str(item.get("guild_id")), service)
+        warned = self.__dict__.setdefault("_missing_boards", set())
+        if keys and scopes.resolve(services, keys):
+            if board_key in warned:
+                warned.discard(board_key)
+                log.info(
+                    "A scoped board's services are back on the status page guild=%s service=%s",
+                    board_key[0], service,
+                    extra={"guild_id": board_key[0], "service": service},
+                )
+            name = str(item.get("service_name") or scopes.scope_name(services, keys))
+            return StatusLayout(
+                self, scopes.scoped_payload(data, keys), board=True, scope_name=name, **settings
+            )
+        if board_key not in warned:
+            warned.add(board_key)
+            log.warning(
+                "A scoped board covers nothing the status page lists guild=%s service=%s",
+                board_key[0], service,
+                extra={"guild_id": board_key[0], "service": service, "scope": keys},
+            )
+        name = str(item.get("service_name") or service)
         return StatusLayout(self, data, missing=name, board=True, **settings)
 
     def match_stored_target(
@@ -1897,9 +1981,37 @@ class UptimeCog(commands.Cog):
             )
         return choices[:AUTOCOMPLETE_LIMIT]
 
-    @tracker.command(name="setup", description=_L("Create a live uptime tracker message"))
+    async def open_setup_wizard(
+        self, interaction: discord.Interaction, settings: dict[str, Any]
+    ) -> None:
+        """The guided setup, privately, for whoever ran the command."""
+
+        _ = settings["translate"]
+        if not interaction.guild or self.bot.db is None:
+            await self._reply(
+                interaction, self.notice(_("Cannot use this command here."), settings, warn=True)
+            )
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        data = await self._status_data()
+        if not data:
+            await self._reply(interaction, self.feed_error_notice(settings))
+            return
+        guild_id = str(interaction.guild_id)
+        existing = await setups.list_setups(self.bot.db, guild_id)
+        wizard = SetupWizard(
+            self, interaction.user.id, interaction.guild, data, settings, existing
+        )
+        wizard.message = await interaction.followup.send(view=wizard, ephemeral=True, wait=True)
+        log.info(
+            "Opened the setup wizard guild=%s user=%s setups=%d",
+            guild_id, interaction.user.id, len(existing),
+            extra={"guild_id": guild_id, "user_id": interaction.user.id, "setups": len(existing)},
+        )
+
+    @tracker.command(name="setup", description=_L("Set up a live status board and its alerts"))
     @app_commands.describe(
-        service=_L("Only show this service. Leave empty for the whole board."),
+        service=_L("Post a board for this service here. Leave empty to open the guided setup."),
     )
     @app_commands.autocomplete(service=service_autocomplete)
     @can_manage_guild()
@@ -1908,6 +2020,9 @@ class UptimeCog(commands.Cog):
     ) -> None:
         settings = await self.guild_render_settings(interaction.guild_id)
         _ = settings["translate"]
+        if not (service and service.strip()):
+            await self.open_setup_wizard(interaction, settings)
+            return
         if not interaction.guild or not isinstance(
             interaction.channel,
             TRACKER_CHANNEL_TYPES,
@@ -1963,7 +2078,9 @@ class UptimeCog(commands.Cog):
                 interaction.channel_id,
                 extra={"guild_id": guild_id, "channel_id": interaction.channel_id},
             )
-            await self._reply(interaction, self.no_access_notice(settings))
+            await self._reply(interaction, self.no_access_notice(
+                settings, isinstance(interaction.channel, discord.Thread)
+            ))
             return
         item = {"guild_id": guild_id}
         if target is not None:
@@ -1978,7 +2095,9 @@ class UptimeCog(commands.Cog):
                 extra={"guild_id": guild_id, "channel_id": interaction.channel_id,
                        "error": str(exc)},
             )
-            await self._reply(interaction, self.no_access_notice(settings))
+            await self._reply(interaction, self.no_access_notice(
+                settings, isinstance(interaction.channel, discord.Thread)
+            ))
             return
         await self.bot.db.upsert_tracked_message(
             guild_id,
@@ -2064,7 +2183,9 @@ class UptimeCog(commands.Cog):
                 channel_id,
                 extra={"guild_id": str(interaction.guild_id), "channel_id": channel_id},
             )
-            await self._reply(interaction, self.no_access_notice(settings))
+            await self._reply(interaction, self.no_access_notice(
+                settings, isinstance(interaction.channel, discord.Thread)
+            ))
             return
         target = None
         if service and service.strip():
