@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.15.0...v0.15.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* cap single-service boards and alerts at 10 per server ([34324ca](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/34324cafb6b1023f59a74c49d8a85672e291c4e8))
+
 ## [0.15.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.14.1...v0.15.0) (2026-12-17)
 
 
