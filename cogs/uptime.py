@@ -1,9 +1,10 @@
 import asyncio
+import difflib
 import logging
 import time
 from urllib.parse import urlparse
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, NamedTuple
 
 import aiohttp
 import discord
@@ -22,6 +23,7 @@ _L = app_commands.locale_str
 from incidents import (
     alertable_rows,
     build_page_incident_messages,
+    filter_alert_plan,
     format_page_incidents,
     incident_history_note,
     plan_page_incident_alerts,
@@ -93,6 +95,20 @@ _SETTING_LABELS = {
 # dict key as well as a heading, so it is translated where it is shown.
 # TRANSLATORS: The group a service falls into when the status page names none.
 DEFAULT_GROUP = N_("Other")
+
+# How a stored board or alert filter names what it follows.
+GROUP_PREFIX = "group:"
+HOST_PREFIX = "host:"
+AUTOCOMPLETE_LIMIT = 25
+CHOICE_LIMIT = 100
+SUGGESTION_CUTOFF = 0.6
+
+
+class BoardTarget(NamedTuple):
+    """What a single-service board or alert channel follows: its stored key and name."""
+
+    key: str
+    name: str
 
 
 def validate_guild_setting(
@@ -235,6 +251,8 @@ class UptimeCog(commands.Cog):
         # command traffic does not reach the status API at all.
         self.last_status: StatusData | None = None
         self._settings_cache: dict[str, dict[str, Any]] = {}
+        # Boards already warned about as following a service the page dropped.
+        self._missing_boards: set[tuple[str, str]] = set()
 
     async def guild_setting(self, guild_id: int | str | None, field: str) -> Any:
         """A guild's override for `field`, or the instance default.
@@ -345,7 +363,7 @@ class UptimeCog(commands.Cog):
         return updated, alerts_sent
 
     async def sync_alert_panels(self, data: StatusData) -> None:
-        """Keep the three panels current in every guild's alert channel.
+        """Keep the three panels current in every guild's server-wide alert channel.
 
         Rendered from the page rather than from anything this bot accumulated,
         so they are right on the first cycle including outages that started
@@ -361,6 +379,9 @@ class UptimeCog(commands.Cog):
         incidents = await self.fetch_incidents()
 
         for item in channels:
+            # A channel set up for one service gets its alert posts and nothing else.
+            if item.get("service"):
+                continue
             guild_id = str(item.get("guild_id"))
             channel = await self.resolve_tracker_channel(int(item["channel_id"]))
             if channel is None:
@@ -1162,6 +1183,8 @@ class UptimeCog(commands.Cog):
     async def send_alerts(self, plan: dict[str, Any]) -> tuple[int, set[str]]:
         """One message per announcement, to every configured alert channel.
 
+        A channel set up for one service hears only about that service.
+
         Built inside the loop rather than once: each guild reads its own
         language, so the same plan renders differently per channel.
         """
@@ -1174,6 +1197,11 @@ class UptimeCog(commands.Cog):
         attempted: set[str] = set()
         delivered: set[str] = set()
         for item in channels:
+            channel_plan = filter_alert_plan(
+                plan, item.get("service"), item.get("service_name")
+            )
+            if not channel_plan["open"] and not channel_plan["close"]:
+                continue
             channel = await self.resolve_tracker_channel(int(item["channel_id"]))
             if channel is None:
                 continue
@@ -1182,7 +1210,7 @@ class UptimeCog(commands.Cog):
             live_url = await self.panel_jump_url(guild_id, "outages")
             markers = self.incident_markers(settings.get("healthy"))
             for kind, heading, lines in build_page_incident_messages(
-                plan, settings.get("translate"), markers
+                channel_plan, settings.get("translate"), markers
             ):
                 attempted.add(kind)
                 try:
@@ -1389,12 +1417,14 @@ class UptimeCog(commands.Cog):
         layout: "StatusLayout",
         guild_id: str,
         channel_id: int,
+        item: dict[str, Any] | None = None,
     ) -> None:
         new_message = await channel.send(view=layout)
         await self.bot.db.upsert_tracked_message(
             guild_id,
             str(channel_id),
             str(new_message.id),
+            *self._board_key(item or {}),
         )
         log.info(
             "Replaced the embed tracker message in channel %s with a components message",
@@ -1423,7 +1453,7 @@ class UptimeCog(commands.Cog):
         for item in tracked_messages:
             guild_id = str(item["guild_id"])
             settings = await self.guild_render_settings(guild_id)
-            layout = StatusLayout(self, data, **settings)
+            layout = self.board_layout(data, item, settings)
             channel_id = int(item["channel_id"])
             message_id = int(item["message_id"])
             channel = await self.resolve_tracker_channel(channel_id)
@@ -1438,7 +1468,7 @@ class UptimeCog(commands.Cog):
                     # message that was sent without it, so an embed-era tracker
                     # is replaced rather than edited.
                     await self._replace_tracker_message(
-                        channel, message, layout, guild_id, channel_id
+                        channel, message, layout, guild_id, channel_id, item
                     )
                 updated += 1
             except discord.NotFound:
@@ -1455,6 +1485,7 @@ class UptimeCog(commands.Cog):
                     guild_id,
                     str(channel_id),
                     str(new_message.id),
+                    *self._board_key(item),
                 )
                 updated += 1
             except discord.HTTPException as exc:
@@ -1644,9 +1675,206 @@ class UptimeCog(commands.Cog):
         except discord.HTTPException as exc:
             log.warning("Could not answer a failed command: %s", exc)
 
+    def resolve_board_target(self, data: StatusData, text: str) -> BoardTarget | None:
+        """A group or a service by the name /status takes, or None when the board has neither.
+
+        Accepts an autocomplete value ("group:<name>", "host:<id>") or a typed
+        name, matched whole and ignoring case. A group wins over a service of
+        the same name.
+        """
+
+        text = text.strip()
+        if not text:
+            return None
+        groups = self.group_services(data)
+        services = self.visible_services(data)
+        if text.startswith(GROUP_PREFIX):
+            wanted = text[len(GROUP_PREFIX):]
+            if wanted in groups:
+                return BoardTarget(GROUP_PREFIX + wanted, wanted)
+        elif text.startswith(HOST_PREFIX):
+            wanted = text[len(HOST_PREFIX):]
+            for service in services:
+                if str(service.get("id") or "") == wanted:
+                    return BoardTarget(HOST_PREFIX + wanted, str(service.get("name") or wanted))
+        needle = text.casefold()
+        for name in groups:
+            if name.casefold() == needle:
+                return BoardTarget(GROUP_PREFIX + name, name)
+        service = self.find_service(data, text)
+        if service is not None and service.get("id"):
+            service_id = str(service["id"])
+            return BoardTarget(HOST_PREFIX + service_id, str(service.get("name") or service_id))
+        return None
+
+    def closest_target_name(self, data: StatusData, text: str) -> str | None:
+        """The board name nearest to one that matched nothing, or None."""
+
+        for prefix in (GROUP_PREFIX, HOST_PREFIX):
+            if text.startswith(prefix):
+                text = text[len(prefix):]
+        needle = text.strip().casefold()
+        if not needle:
+            return None
+        names = [*self.group_services(data)]
+        names += [
+            str(s.get("name")) for s in self.visible_services(data)
+            if s.get("name") and str(s.get("name")) not in names
+        ]
+        for name in names:
+            if needle in name.casefold():
+                return name
+        folded = {name.casefold(): name for name in names}
+        close = difflib.get_close_matches(needle, list(folded), n=1, cutoff=SUGGESTION_CUTOFF)
+        return folded[close[0]] if close else None
+
+    def unknown_target_notice(
+        self, data: StatusData, text: str, settings: dict[str, Any]
+    ) -> NoticeLayout:
+        _ = settings["translate"]
+        typed = text.strip()[:CHOICE_LIMIT]
+        suggestion = self.closest_target_name(data, text)
+        if suggestion:
+            # TRANSLATORS: Reply when a server manager names a service the status
+            # page does not list. {suggestion} is the nearest name that it does.
+            detail = _("{name} isn’t on the board. Did you mean {suggestion}?").format(
+                name=typed, suggestion=suggestion
+            )
+        else:
+            # TRANSLATORS: Same reply, when no listed name comes close.
+            detail = _("{name} isn’t on the board. Start typing and pick a service from the list.").format(
+                name=typed
+            )
+        return self.notice(detail, settings, warn=True)
+
+    @staticmethod
+    def _board_key(item: dict[str, Any]) -> tuple[str, ...]:
+        """The service a stored board follows, as trailing upsert arguments. Empty for the full board."""
+
+        service = str(item.get("service") or "")
+        if not service:
+            return ()
+        return service, str(item.get("service_name") or service.partition(":")[2])
+
+    def board_layout(
+        self, data: StatusData, item: dict[str, Any], settings: dict[str, Any]
+    ) -> StatusLayout:
+        """A tracked board as it should read now: the full board, or only its service."""
+
+        service = str(item.get("service") or "")
+        if not service:
+            return StatusLayout(self, data, **settings)
+        kind, _sep, value = service.partition(":")
+        board_key = (str(item.get("guild_id")), service)
+        warned = self.__dict__.setdefault("_missing_boards", set())
+        layout_kwargs: dict[str, Any] | None = None
+        if kind == "group" and value in self.group_services(data):
+            layout_kwargs = {"group_name": value}
+        elif kind == "host" and any(
+            str(s.get("id") or "") == value for s in self.visible_services(data)
+        ):
+            layout_kwargs = {"service_id": value}
+        if layout_kwargs is not None:
+            if board_key in warned:
+                warned.discard(board_key)
+                log.info(
+                    "A single-service board's service is back on the status page"
+                    " guild=%s service=%s",
+                    board_key[0],
+                    service,
+                    extra={"guild_id": board_key[0], "service": service},
+                )
+            return StatusLayout(self, data, board=True, **layout_kwargs, **settings)
+        if board_key not in warned:
+            warned.add(board_key)
+            log.warning(
+                "A single-service board follows a service the status page no longer lists"
+                " guild=%s service=%s",
+                board_key[0],
+                service,
+                extra={"guild_id": board_key[0], "service": service},
+            )
+        name = str(item.get("service_name") or value or service)
+        return StatusLayout(self, data, missing=name, board=True, **settings)
+
+    def match_stored_target(
+        self, rows: list[dict[str, Any]], text: str, data: StatusData | None
+    ) -> dict[str, Any] | None:
+        """The guild's stored single-service setup a typed name or autocomplete value means.
+
+        Matched against what was stored first, so a service that has since left
+        the page can still be stopped, then through the board's own names.
+        """
+
+        wanted = text.strip()
+        folded = wanted.casefold()
+        filtered = [row for row in rows if row.get("service")]
+        for row in filtered:
+            service = str(row["service"])
+            if wanted == service or folded in (
+                str(row.get("service_name") or "").casefold(),
+                service.partition(":")[2].casefold(),
+            ):
+                return row
+        target = self.resolve_board_target(data, wanted) if data else None
+        if target is None:
+            return None
+        return next((row for row in filtered if row["service"] == target.key), None)
+
+    async def _delete_board_message(self, stored: dict[str, Any], guild_id: str) -> bool:
+        """Delete a tracked board's message. True when it is gone."""
+
+        channel = await self.resolve_tracker_channel(int(stored["channel_id"]))
+        if channel is None:
+            return False
+        try:
+            message = await channel.fetch_message(int(stored["message_id"]))
+            await message.delete()
+        except discord.NotFound:
+            return True
+        except discord.HTTPException as exc:
+            log.warning("Could not delete the board for %s: %s", guild_id, exc)
+            return False
+        return True
+
+    async def service_autocomplete(
+        self,
+        interaction: discord.Interaction,
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        """Groups, then services, whose names contain what has been typed, ignoring case."""
+
+        data = await self._status_data()
+        if not data:
+            return []
+        needle = current.strip().casefold()
+        choices = [
+            app_commands.Choice(name=name[:CHOICE_LIMIT], value=(GROUP_PREFIX + name)[:CHOICE_LIMIT])
+            for name in self.group_services(data)
+            if needle in name.casefold()
+        ]
+        for service in self.visible_services(data):
+            name = str(service.get("name") or "")
+            if not name or not service.get("id") or needle not in name.casefold():
+                continue
+            label = " · ".join(part for part in (name, str(service.get("group") or "")) if part)
+            choices.append(
+                app_commands.Choice(
+                    name=label[:CHOICE_LIMIT],
+                    value=(HOST_PREFIX + str(service["id"]))[:CHOICE_LIMIT],
+                )
+            )
+        return choices[:AUTOCOMPLETE_LIMIT]
+
     @tracker.command(name="setup", description=_L("Create a live uptime tracker message"))
+    @app_commands.describe(
+        service=_L("Only show this service. Leave empty for the whole board."),
+    )
+    @app_commands.autocomplete(service=service_autocomplete)
     @can_manage_guild()
-    async def setup_tracker(self, interaction: discord.Interaction) -> None:
+    async def setup_tracker(
+        self, interaction: discord.Interaction, service: str | None = None
+    ) -> None:
         settings = await self.guild_render_settings(interaction.guild_id)
         _ = settings["translate"]
         if not interaction.guild or not isinstance(
@@ -1667,20 +1895,40 @@ class UptimeCog(commands.Cog):
         if not data or self.bot.db is None:
             await self._reply(interaction, self.feed_error_notice(settings))
             return
-        layout = StatusLayout(self, data, **settings)
-        message = await interaction.channel.send(view=layout)
+        target = None
+        if service and service.strip():
+            target = self.resolve_board_target(data, service)
+            if target is None:
+                await self._reply(interaction, self.unknown_target_notice(data, service, settings))
+                return
+        guild_id = str(interaction.guild_id)
+        item = {"guild_id": guild_id}
+        if target is not None:
+            item.update(service=target.key, service_name=target.name)
+        message = await interaction.channel.send(view=self.board_layout(data, item, settings))
         await self.bot.db.upsert_tracked_message(
-            str(interaction.guild_id),
+            guild_id,
             str(interaction.channel_id),
             str(message.id),
+            *self._board_key(item),
         )
-        await self._reply(
-            interaction,
-            self.notice(
-                _("Uptime tracker message created. It will refresh automatically."),
-                settings,
-            ),
-        )
+        if target is None:
+            done = _("Uptime tracker message created. It will refresh automatically.")
+        else:
+            log.info(
+                "Created a single-service board guild=%s channel=%s message=%s service=%s",
+                guild_id,
+                interaction.channel_id,
+                message.id,
+                target.key,
+                extra={"guild_id": guild_id, "channel_id": interaction.channel_id,
+                       "message_id": message.id, "service": target.key},
+            )
+            # TRANSLATORS: Reply after setting up a pinned board for one service or group.
+            done = _("Live board for {name} created. It updates by itself.").format(
+                name=self.display_group(target.name, _)
+            )
+        await self._reply(interaction, self.notice(done, settings))
 
     @tracker.command(name="refresh", description=_L("Refresh all live uptime tracker messages"))
     @app_commands.checks.cooldown(1, 60.0, key=lambda i: i.guild_id)
@@ -1693,8 +1941,14 @@ class UptimeCog(commands.Cog):
         await self._reply(interaction, self.notice(text, settings))
 
     @tracker.command(name="alerts", description=_L("Send status alerts to this channel"))
+    @app_commands.describe(
+        service=_L("Only send alerts for this service. Leave empty for every service."),
+    )
+    @app_commands.autocomplete(service=service_autocomplete)
     @can_manage_guild()
-    async def setup_alerts(self, interaction: discord.Interaction) -> None:
+    async def setup_alerts(
+        self, interaction: discord.Interaction, service: str | None = None
+    ) -> None:
         settings = await self.guild_render_settings(interaction.guild_id)
         _ = settings["translate"]
         if not interaction.guild or not interaction.channel or self.bot.db is None:
@@ -1729,17 +1983,38 @@ class UptimeCog(commands.Cog):
                 ),
             )
             return
+        target = None
+        if service and service.strip():
+            data = await self._status_data()
+            if not data:
+                await self._reply(interaction, self.feed_error_notice(settings))
+                return
+            target = self.resolve_board_target(data, service)
+            if target is None:
+                await self._reply(interaction, self.unknown_target_notice(data, service, settings))
+                return
+        guild_id = str(interaction.guild_id)
         await self.bot.db.upsert_alert_channel(
-            str(interaction.guild_id),
+            guild_id,
             str(channel_id),
+            target.key if target else None,
+            target.name if target else None,
         )
-        await self._reply(
-            interaction,
-            self.notice(
-                _("Status alerts will be sent to this channel."),
-                settings,
-            ),
-        )
+        if target is None:
+            done = _("Status alerts will be sent to this channel.")
+        else:
+            log.info(
+                "Set up single-service alerts guild=%s channel=%s service=%s",
+                guild_id,
+                channel_id,
+                target.key,
+                extra={"guild_id": guild_id, "channel_id": channel_id, "service": target.key},
+            )
+            # TRANSLATORS: Reply after pointing alerts for one service or group at a channel.
+            done = _("Alerts for {name} will be sent to this channel.").format(
+                name=self.display_group(target.name, _)
+            )
+        await self._reply(interaction, self.notice(done, settings))
 
     async def _status_data(self) -> StatusData | None:
         data = self.last_status
@@ -1960,8 +2235,14 @@ class UptimeCog(commands.Cog):
         )
 
     @tracker.command(name="stopalerts", description=_L("Stop sending status alerts in this guild"))
+    @app_commands.describe(
+        service=_L("Only stop alerts for this service. Leave empty for the server-wide alerts."),
+    )
+    @app_commands.autocomplete(service=service_autocomplete)
     @can_manage_guild()
-    async def remove_alerts(self, interaction: discord.Interaction) -> None:
+    async def remove_alerts(
+        self, interaction: discord.Interaction, service: str | None = None
+    ) -> None:
         settings = await self.guild_render_settings(interaction.guild_id)
         _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
@@ -1976,21 +2257,58 @@ class UptimeCog(commands.Cog):
             return
         await interaction.response.defer(ephemeral=True)
         guild_id = str(interaction.guild_id)
+        setups = await self.bot.db.list_alert_channels(guild_id)
+        if service and service.strip():
+            stored = self.match_stored_target(setups, service, await self._status_data())
+            if stored is None:
+                # TRANSLATORS: Reply when asked to stop alerts for a service this
+                # server never set up alerts for.
+                detail = _("There are no alerts for {name} in this server.").format(
+                    name=service.strip()[:CHOICE_LIMIT]
+                )
+                await self._reply(interaction, self.notice(detail, settings, warn=True))
+                return
+            await self.bot.db.delete_alert_channel(guild_id, str(stored["service"]))
+            name = str(stored.get("service_name") or stored["service"])
+            log.info(
+                "Stopped single-service alerts guild=%s service=%s",
+                guild_id,
+                stored["service"],
+                extra={"guild_id": guild_id, "service": stored["service"]},
+            )
+            # TRANSLATORS: Reply after stopping the alerts for one service or group.
+            detail = _("Stopped alerts for {name}.").format(name=self.display_group(name, _))
+            await self._reply(interaction, self.notice(detail, settings))
+            return
         await self.bot.db.delete_alert_channel(guild_id)
         removed = await self.delete_panels(guild_id)
-        detail = _("Status alerts are now disabled for this guild.")
+        # TRANSLATORS: Reply after stopping the alerts that cover every service.
+        detail = _("Stopped the server-wide alerts.")
         if removed:
             detail += " " + _.ngettext(
                 "{n} panel removed.", "{n} panels removed.", removed
             ).format(n=removed)
+        remaining = sum(1 for row in setups if row.get("service"))
+        if remaining:
+            detail += " " + _.ngettext(
+                "{count} alert setup for a single service is still on.",
+                "{count} alert setups for single services are still on.",
+                remaining,
+            ).format(count=remaining)
         await self._reply(interaction, self.notice(detail, settings))
 
     @tracker.command(
         name="remove",
         description=_L("Stop tracking the live uptime message for this guild"),
     )
+    @app_commands.describe(
+        service=_L("Only remove the board for this service. Leave empty to remove every board."),
+    )
+    @app_commands.autocomplete(service=service_autocomplete)
     @can_manage_guild()
-    async def remove_tracker(self, interaction: discord.Interaction) -> None:
+    async def remove_tracker(
+        self, interaction: discord.Interaction, service: str | None = None
+    ) -> None:
         settings = await self.guild_render_settings(interaction.guild_id)
         _ = settings["translate"]
         if not interaction.guild or self.bot.db is None:
@@ -2007,22 +2325,47 @@ class UptimeCog(commands.Cog):
         guild_id = str(interaction.guild_id)
         # The board goes with its record. Left behind it reads as current rather
         # than as stopped, being the same message that was accurate a moment ago.
-        stored = await self.bot.db.get_tracked_message(guild_id)
+        boards = await self.bot.db.list_tracked_messages(guild_id)
+        if service and service.strip():
+            stored = self.match_stored_target(boards, service, await self._status_data())
+            if stored is None:
+                # TRANSLATORS: Reply when asked to remove a board for a service this
+                # server has no board for.
+                detail = _("There’s no board for {name} in this server.").format(
+                    name=service.strip()[:CHOICE_LIMIT]
+                )
+                await self._reply(interaction, self.notice(detail, settings, warn=True))
+                return
+            await self.bot.db.delete_tracked_message(guild_id, str(stored["service"]))
+            name = str(stored.get("service_name") or stored["service"])
+            log.info(
+                "Removed a single-service board guild=%s service=%s",
+                guild_id,
+                stored["service"],
+                extra={"guild_id": guild_id, "service": stored["service"]},
+            )
+            # TRANSLATORS: Reply after removing the pinned board for one service or group.
+            detail = _("Removed the board for {name}.").format(name=self.display_group(name, _))
+            if not await self._delete_board_message(stored, guild_id):
+                detail += " " + _(
+                    "The board itself could not be deleted and is now stale."
+                )
+            await self._reply(interaction, self.notice(detail, settings))
+            return
+        # Every board the guild has, full and single-service alike.
         await self.bot.db.delete_tracked_message(guild_id)
-        deleted = False
-        if stored:
-            channel = await self.resolve_tracker_channel(int(stored["channel_id"]))
-            if channel is not None:
-                try:
-                    message = await channel.fetch_message(int(stored["message_id"]))
-                    await message.delete()
-                    deleted = True
-                except discord.NotFound:
-                    deleted = True
-                except discord.HTTPException as exc:
-                    log.warning("Could not delete the board for %s: %s", guild_id, exc)
-        detail = _("Removed the tracked uptime message for this guild.")
-        if stored and not deleted:
+        stale = 0
+        for stored in boards:
+            stale += not await self._delete_board_message(stored, guild_id)
+        if len(boards) > 1:
+            detail = _.ngettext(
+                "Removed {count} tracked uptime message for this guild.",
+                "Removed {count} tracked uptime messages for this guild.",
+                len(boards),
+            ).format(count=len(boards))
+        else:
+            detail = _("Removed the tracked uptime message for this guild.")
+        if stale:
             detail += " " + _(
                 "The board itself could not be deleted and is now stale."
             )

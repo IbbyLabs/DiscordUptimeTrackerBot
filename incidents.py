@@ -304,6 +304,38 @@ def plan_page_incident_alerts(
     }
 
 
+def _row_in_target(row: dict[str, Any], kind: str, value: str, name: str | None) -> bool:
+    if kind == "group":
+        return str(row.get("group") or "").casefold() == value.casefold()
+    if _alert_filter_id(row.get("service_id")) == _alert_filter_id(value):
+        return True
+    return bool(name) and _alert_filter_name(row.get("name")) == _alert_filter_name(name)
+
+
+def filter_alert_plan(
+    plan: dict[str, Any], service: str | None, service_name: str | None = None
+) -> dict[str, Any]:
+    """The plan narrowed to one "group:<name>" or "host:<id>", or the plan itself when unset.
+
+    A host matches on its id or on the name it was set up with. The all-clear is
+    dropped, being a claim about the whole board.
+    """
+
+    if not service:
+        return plan
+    kind, _sep, value = service.partition(":")
+
+    def keep(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [row for row in rows if _row_in_target(row, kind, value, service_name)]
+
+    return {
+        **plan,
+        "open": keep(plan["open"]),
+        "close": keep(plan["close"]),
+        "all_clear": False,
+    }
+
+
 def build_page_incident_messages(
     plan: dict[str, Any],
     translate: Translator | None = None,

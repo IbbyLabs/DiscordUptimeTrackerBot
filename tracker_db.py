@@ -7,6 +7,35 @@ import aiosqlite
 GUILD_SETTING_FIELDS = ("status_emoji", "status_page_url", "locale")
 _GUILD_SETTING_COLUMNS = ", ".join(GUILD_SETTING_FIELDS)
 
+# An empty service is the full board; anything else is "group:<name>" or "host:<id>".
+FULL_BOARD = ""
+_TRACKED_COLUMNS = "guild_id, channel_id, message_id, service, service_name"
+# An unfiltered alert channel is stored with the empty service and read back as None.
+_ALERT_COLUMNS = "guild_id, channel_id, NULLIF(service, '') AS service, service_name"
+_ALERT_TABLE = """
+    CREATE TABLE IF NOT EXISTS {name} (
+        guild_id TEXT NOT NULL,
+        service TEXT NOT NULL DEFAULT '',
+        service_name TEXT,
+        channel_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (guild_id, service)
+    )
+"""
+_TRACKED_TABLE = """
+    CREATE TABLE IF NOT EXISTS {name} (
+        guild_id TEXT NOT NULL,
+        service TEXT NOT NULL DEFAULT '',
+        service_name TEXT,
+        channel_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (guild_id, service)
+    )
+"""
+
 
 class TrackerDatabase:
     def __init__(self, path: str) -> None:
@@ -14,27 +43,8 @@ class TrackerDatabase:
 
     async def init(self) -> None:
         async with aiosqlite.connect(self.path) as db:
-            await db.execute(
-                """
-                CREATE TABLE IF NOT EXISTS tracked_messages (
-                    guild_id TEXT PRIMARY KEY,
-                    channel_id TEXT NOT NULL,
-                    message_id TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )
-                """
-            )
-            await db.execute(
-                """
-                CREATE TABLE IF NOT EXISTS alert_channels (
-                    guild_id TEXT PRIMARY KEY,
-                    channel_id TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                )
-                """
-            )
+            await db.execute(_TRACKED_TABLE.format(name="tracked_messages"))
+            await db.execute(_ALERT_TABLE.format(name="alert_channels"))
             await db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS announced_incidents (
@@ -76,6 +86,33 @@ class TrackerDatabase:
                 db, "guild_settings", {"locale": "TEXT"}
             )
             await db.commit()
+            await self._rekey_by_service(
+                db, "tracked_messages", _TRACKED_TABLE, "guild_id, channel_id, message_id"
+            )
+            await self._rekey_by_service(db, "alert_channels", _ALERT_TABLE, "guild_id, channel_id")
+
+    @staticmethod
+    async def _rekey_by_service(db: Any, table: str, schema: str, columns: str) -> None:
+        """Rekey a table from one row per guild to one per guild and service.
+
+        SQLite cannot alter a primary key, so the table is rebuilt in one
+        transaction. Rows written before carry the empty service: unfiltered.
+        """
+
+        async with db.execute(f"PRAGMA table_info({table})") as cursor:
+            existing = {row[1] for row in await cursor.fetchall()}
+        if "service" in existing:
+            return
+        copied = f"{columns}, created_at, updated_at"
+        await db.executescript(
+            "BEGIN;"
+            f"DROP TABLE IF EXISTS {table}_new;"
+            + schema.format(name=f"{table}_new") + ";"
+            f"INSERT INTO {table}_new ({copied}) SELECT {copied} FROM {table};"
+            f"DROP TABLE {table};"
+            f"ALTER TABLE {table}_new RENAME TO {table};"
+            "COMMIT;"
+        )
 
     @staticmethod
     async def _add_missing_columns(
@@ -87,85 +124,134 @@ class TrackerDatabase:
             if name not in existing:
                 await db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
-    async def get_tracked_message(self, guild_id: str) -> dict[str, Any] | None:
+    async def get_tracked_message(
+        self, guild_id: str, service: str = FULL_BOARD
+    ) -> dict[str, Any] | None:
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT guild_id, channel_id, message_id FROM tracked_messages WHERE guild_id = ?",
-                (guild_id,),
+                f"SELECT {_TRACKED_COLUMNS} FROM tracked_messages"
+                " WHERE guild_id = ? AND service = ?",
+                (guild_id, service),
             ) as cursor:
                 row = await cursor.fetchone()
         if row is None:
             return None
         return dict(row)
 
-    async def list_tracked_messages(self) -> list[dict[str, Any]]:
+    async def list_tracked_messages(self, guild_id: str | None = None) -> list[dict[str, Any]]:
+        """Every tracked board, or one guild's, full board first."""
+
+        where, params = ("WHERE guild_id = ?", (guild_id,)) if guild_id is not None else ("", ())
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT guild_id, channel_id, message_id FROM tracked_messages ORDER BY guild_id"
+                f"SELECT {_TRACKED_COLUMNS} FROM tracked_messages {where}"
+                " ORDER BY guild_id, service",
+                params,
             ) as cursor:
                 rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
-    async def upsert_tracked_message(self, guild_id: str, channel_id: str, message_id: str) -> None:
+    async def upsert_tracked_message(
+        self,
+        guild_id: str,
+        channel_id: str,
+        message_id: str,
+        service: str = FULL_BOARD,
+        service_name: str | None = None,
+    ) -> None:
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
                 """
-                INSERT INTO tracked_messages (guild_id, channel_id, message_id)
-                VALUES (?, ?, ?)
-                ON CONFLICT(guild_id) DO UPDATE SET
+                INSERT INTO tracked_messages
+                    (guild_id, channel_id, message_id, service, service_name)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(guild_id, service) DO UPDATE SET
                     channel_id = excluded.channel_id,
                     message_id = excluded.message_id,
+                    service_name = excluded.service_name,
                     updated_at = CURRENT_TIMESTAMP
                 """,
-                (guild_id, channel_id, message_id),
+                (guild_id, channel_id, message_id, service or FULL_BOARD, service_name),
             )
             await db.commit()
 
-    async def delete_tracked_message(self, guild_id: str) -> None:
+    async def delete_tracked_message(self, guild_id: str, service: str | None = None) -> None:
+        """One board by its service, or every board in the guild when service is None."""
+
         async with aiosqlite.connect(self.path) as db:
-            await db.execute("DELETE FROM tracked_messages WHERE guild_id = ?", (guild_id,))
+            if service is None:
+                await db.execute("DELETE FROM tracked_messages WHERE guild_id = ?", (guild_id,))
+            else:
+                await db.execute(
+                    "DELETE FROM tracked_messages WHERE guild_id = ? AND service = ?",
+                    (guild_id, service),
+                )
             await db.commit()
 
-    async def get_alert_channel(self, guild_id: str) -> dict[str, Any] | None:
+    async def get_alert_channel(
+        self, guild_id: str, service: str | None = None
+    ) -> dict[str, Any] | None:
+        """The guild's server-wide alert channel, or its channel for one service."""
+
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT guild_id, channel_id FROM alert_channels WHERE guild_id = ?",
-                (guild_id,),
+                f"SELECT {_ALERT_COLUMNS} FROM alert_channels"
+                " WHERE guild_id = ? AND alert_channels.service = ?",
+                (guild_id, service or FULL_BOARD),
             ) as cursor:
                 row = await cursor.fetchone()
         if row is None:
             return None
         return dict(row)
 
-    async def list_alert_channels(self) -> list[dict[str, Any]]:
+    async def list_alert_channels(self, guild_id: str | None = None) -> list[dict[str, Any]]:
+        """Every alert channel, or one guild's, server-wide first."""
+
+        where, params = ("WHERE guild_id = ?", (guild_id,)) if guild_id is not None else ("", ())
         async with aiosqlite.connect(self.path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT guild_id, channel_id FROM alert_channels ORDER BY guild_id"
+                f"SELECT {_ALERT_COLUMNS} FROM alert_channels {where}"
+                " ORDER BY guild_id, alert_channels.service",
+                params,
             ) as cursor:
                 rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
-    async def upsert_alert_channel(self, guild_id: str, channel_id: str) -> None:
+    async def upsert_alert_channel(
+        self,
+        guild_id: str,
+        channel_id: str,
+        service: str | None = None,
+        service_name: str | None = None,
+    ) -> None:
+        """No service sends every alert. A guild holds one channel per service."""
+
         async with aiosqlite.connect(self.path) as db:
             await db.execute(
                 """
-                INSERT INTO alert_channels (guild_id, channel_id)
-                VALUES (?, ?)
-                ON CONFLICT(guild_id) DO UPDATE SET
+                INSERT INTO alert_channels (guild_id, channel_id, service, service_name)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(guild_id, service) DO UPDATE SET
                     channel_id = excluded.channel_id,
+                    service_name = excluded.service_name,
                     updated_at = CURRENT_TIMESTAMP
                 """,
-                (guild_id, channel_id),
+                (guild_id, channel_id, service or FULL_BOARD, service_name),
             )
             await db.commit()
 
-    async def delete_alert_channel(self, guild_id: str) -> None:
+    async def delete_alert_channel(self, guild_id: str, service: str | None = None) -> None:
+        """Stop the server-wide alerts, or only those for one service."""
+
         async with aiosqlite.connect(self.path) as db:
-            await db.execute("DELETE FROM alert_channels WHERE guild_id = ?", (guild_id,))
+            await db.execute(
+                "DELETE FROM alert_channels WHERE guild_id = ? AND service = ?",
+                (guild_id, service or FULL_BOARD),
+            )
             await db.commit()
 
     async def get_announced_incidents(self) -> dict[str, dict[str, bool]]:

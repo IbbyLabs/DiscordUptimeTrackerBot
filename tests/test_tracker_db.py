@@ -15,10 +15,11 @@ def test_tracker_database_persists_alert_channels(tmp_path: Path) -> None:
         await db.upsert_alert_channel("1", "10")
         await db.upsert_alert_channel("2", "20")
 
-        assert await db.get_alert_channel("1") == {"guild_id": "1", "channel_id": "10"}
+        unfiltered = {"service": None, "service_name": None}
+        assert await db.get_alert_channel("1") == {"guild_id": "1", "channel_id": "10", **unfiltered}
         assert await db.list_alert_channels() == [
-            {"guild_id": "1", "channel_id": "10"},
-            {"guild_id": "2", "channel_id": "20"},
+            {"guild_id": "1", "channel_id": "10", **unfiltered},
+            {"guild_id": "2", "channel_id": "20", **unfiltered},
         ]
 
         await db.delete_alert_channel("1")

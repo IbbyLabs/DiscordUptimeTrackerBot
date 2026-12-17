@@ -630,10 +630,6 @@ msgstr "{setting} を {value} に変更しました。次回の更新から反�
 msgid "Stop sending status alerts in this guild"
 msgstr "このサーバーでのステータス通知を停止する"
 
-#: cogs/uptime.py:1922
-msgid "Status alerts are now disabled for this guild."
-msgstr "このサーバーのステータス通知を無効にしました。"
-
 #: cogs/uptime.py:1925
 #, python-brace-format
 msgid "{n} panel removed."
@@ -1003,3 +999,63 @@ msgstr "{time} から応答中"
 
 msgid "under a minute"
 msgstr "1 分未満"
+
+msgid "Only show this service. Leave empty for the whole board."
+msgstr "このサービスだけを表示します。空欄にすると全体を表示します。"
+
+msgid "Only send alerts for this service. Leave empty for every service."
+msgstr "このサービスの通知だけを送信します。空欄にするとすべてのサービスが対象です。"
+
+msgid "This service isn’t on the board any more. It may have been renamed or removed."
+msgstr "このサービスはもう一覧に表示されていません。名前が変わったか、削除された可能性があります。"
+
+#, python-brace-format
+msgid "{name} isn’t on the board. Did you mean {suggestion}?"
+msgstr "{name} は一覧にありません。{suggestion} のことですか？"
+
+#, python-brace-format
+msgid "{name} isn’t on the board. Start typing and pick a service from the list."
+msgstr "{name} は一覧にありません。入力を始めて、リストからサービスを選んでください。"
+
+#, python-brace-format
+msgid "Live board for {name} created. It updates by itself."
+msgstr "{name} のライブボードを作成しました。自動的に更新されます。"
+
+#, python-brace-format
+msgid "Alerts for {name} will be sent to this channel."
+msgstr "{name} の通知はこのチャンネルに送信されます。"
+
+#, python-brace-format
+msgid "Removed {count} tracked uptime message for this guild."
+msgid_plural "Removed {count} tracked uptime messages for this guild."
+msgstr[0] "このサーバーで追跡していた稼働状況メッセージを {count} 件削除しました。"
+
+msgid "Only stop alerts for this service. Leave empty for the server-wide alerts."
+msgstr "このサービスの通知だけを停止します。空欄にするとサーバー全体の通知を停止します。"
+
+msgid "Only remove the board for this service. Leave empty to remove every board."
+msgstr "このサービスのボードだけを削除します。空欄にするとすべてのボードを削除します。"
+
+#, python-brace-format
+msgid "There are no alerts for {name} in this server."
+msgstr "このサーバーには {name} の通知設定がありません。"
+
+#, python-brace-format
+msgid "Stopped alerts for {name}."
+msgstr "{name} の通知を停止しました。"
+
+msgid "Stopped the server-wide alerts."
+msgstr "サーバー全体の通知を停止しました。"
+
+#, python-brace-format
+msgid "There’s no board for {name} in this server."
+msgstr "このサーバーには {name} のボードがありません。"
+
+#, python-brace-format
+msgid "Removed the board for {name}."
+msgstr "{name} のボードを削除しました。"
+
+#, python-brace-format
+msgid "{count} alert setup for a single service is still on."
+msgid_plural "{count} alert setups for single services are still on."
+msgstr[0] "個別サービスの通知設定が {count} 件、引き続き有効です。"

@@ -84,6 +84,8 @@ ALLOWED = {
     "thumb_uptime", "thumb_ibbylabs", "uptime_host:", r"uptime_host:(?P<service_id>.+)",
     # status page routes
     "/?subscribe=1", "/incidents",
+    # the stored prefix of a board or alert filter
+    "group:", "host:",
     # status codes inside check errors, read by pattern
     r"status=(\d{3})", r"^HTTP \d{3}$",
 }

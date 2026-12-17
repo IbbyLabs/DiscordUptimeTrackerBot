@@ -30,6 +30,24 @@ DiscordUptimeTrackerBot is a standalone Discord bot for one job: showing a live 
 `tracker` commands require Manage Server, or the instance owner. `/uptime`,
 `/status` and `/incidents` are open to any member.
 
+### One service
+
+`/tracker setup`, `/tracker alerts`, `/tracker stopalerts` and `/tracker remove`
+take an optional `service`: a group or a single service, picked from the list as
+you type. Leave it empty for the whole board, as before.
+
+```
+/tracker setup service:AIOStreams
+/tracker alerts service:AIOStreams
+```
+
+The first pins a board showing only AIOStreams that updates by itself. The
+second sends alerts for AIOStreams only. It runs beside the server-wide alerts
+rather than replacing them, and gets alert posts without the pinned panels.
+`/tracker stopalerts` and `/tracker remove` with a service stop or remove just
+that one. Without one, `stopalerts` stops the server-wide alerts and `remove`
+removes every board.
+
 The bot requests no privileged intents.
 
 ## Setup

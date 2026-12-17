@@ -652,10 +652,6 @@ msgstr "{setting} vaut maintenant {value}. Cela s'applique à partir du prochain
 msgid "Stop sending status alerts in this guild"
 msgstr "Ne plus envoyer d'alertes de statut sur ce serveur"
 
-#: cogs/uptime.py:1922
-msgid "Status alerts are now disabled for this guild."
-msgstr "Les alertes de statut sont désormais désactivées sur ce serveur."
-
 #: cogs/uptime.py:1925
 #, python-brace-format
 msgid "{n} panel removed."
@@ -1039,3 +1035,67 @@ msgstr "répond depuis {time}"
 
 msgid "under a minute"
 msgstr "moins d'une minute"
+
+msgid "Only show this service. Leave empty for the whole board."
+msgstr "Afficher uniquement ce service. Laisser vide pour le tableau complet."
+
+msgid "Only send alerts for this service. Leave empty for every service."
+msgstr "Envoyer uniquement les alertes de ce service. Laisser vide pour tous les services."
+
+msgid "This service isn’t on the board any more. It may have been renamed or removed."
+msgstr "Ce service ne figure plus sur le tableau. Il a peut-être été renommé ou retiré."
+
+#, python-brace-format
+msgid "{name} isn’t on the board. Did you mean {suggestion}?"
+msgstr "{name} ne figure pas sur le tableau. Vouliez-vous dire {suggestion} ?"
+
+#, python-brace-format
+msgid "{name} isn’t on the board. Start typing and pick a service from the list."
+msgstr "{name} ne figure pas sur le tableau. Commencez à taper et choisissez un service dans la liste."
+
+#, python-brace-format
+msgid "Live board for {name} created. It updates by itself."
+msgstr "Tableau en direct pour {name} créé. Il s'actualise tout seul."
+
+#, python-brace-format
+msgid "Alerts for {name} will be sent to this channel."
+msgstr "Les alertes pour {name} seront envoyées dans ce salon."
+
+#, python-brace-format
+msgid "Removed {count} tracked uptime message for this guild."
+msgid_plural "Removed {count} tracked uptime messages for this guild."
+msgstr[0] "{count} message de disponibilité suivi pour ce serveur a été retiré."
+msgstr[1] "{count} messages de disponibilité suivis pour ce serveur ont été retirés."
+msgstr[2] "{count} messages de disponibilité suivis pour ce serveur ont été retirés."
+
+msgid "Only stop alerts for this service. Leave empty for the server-wide alerts."
+msgstr "Arrêter uniquement les alertes de ce service. Laisser vide pour celles de tout le serveur."
+
+msgid "Only remove the board for this service. Leave empty to remove every board."
+msgstr "Retirer uniquement le tableau de ce service. Laisser vide pour retirer tous les tableaux."
+
+#, python-brace-format
+msgid "There are no alerts for {name} in this server."
+msgstr "Aucune alerte pour {name} sur ce serveur."
+
+#, python-brace-format
+msgid "Stopped alerts for {name}."
+msgstr "Alertes pour {name} arrêtées."
+
+msgid "Stopped the server-wide alerts."
+msgstr "Alertes de tout le serveur arrêtées."
+
+#, python-brace-format
+msgid "There’s no board for {name} in this server."
+msgstr "Aucun tableau pour {name} sur ce serveur."
+
+#, python-brace-format
+msgid "Removed the board for {name}."
+msgstr "Tableau pour {name} retiré."
+
+#, python-brace-format
+msgid "{count} alert setup for a single service is still on."
+msgid_plural "{count} alert setups for single services are still on."
+msgstr[0] "{count} configuration d'alertes pour un seul service reste active."
+msgstr[1] "{count} configurations d'alertes pour des services précis restent actives."
+msgstr[2] "{count} configurations d'alertes pour des services précis restent actives."

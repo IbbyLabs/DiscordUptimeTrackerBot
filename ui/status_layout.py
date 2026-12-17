@@ -181,6 +181,8 @@ class StatusLayout(ui.LayoutView):
 
     `group_name` picks the detail view for one group and `states` a filtered
     list; without either the board is the summary every group gets one line of.
+    `service_id` draws one service, `missing` a board whose service left the
+    page, and `board` marks a pinned message, which carries the credit.
     """
 
     def __init__(
@@ -192,6 +194,9 @@ class StatusLayout(ui.LayoutView):
         page_url: str | None = None,
         group_name: str | None = None,
         states: tuple[str, ...] = (),
+        service_id: str | None = None,
+        missing: str | None = None,
+        board: bool = False,
         translate: Translator | None = None,
     ) -> None:
         super().__init__(timeout=None)
@@ -202,7 +207,11 @@ class StatusLayout(ui.LayoutView):
         self.page_url = page_url = page_url or cog.bot.config.STATUS_PAGE_URL
         groups = cog.group_services(data)
 
-        if group_name is not None:
+        if missing is not None:
+            state, body, sizes, stages = self._missing(missing)
+        elif service_id is not None:
+            state, body, sizes, stages = self._single(service_id)
+        elif group_name is not None:
             state, body, sizes, stages = self._group(group_name, groups.get(group_name, []))
         elif states:
             state, body, sizes, stages = self._filtered(states)
@@ -214,7 +223,7 @@ class StatusLayout(ui.LayoutView):
             if groups:
                 children.append(ui.ActionRow(GroupSelect(cog, data, group_name, self._)))
             children.append(ui.ActionRow(*link_buttons(page_url, self._)))
-            if group_name is None and not states:
+            if board or (group_name is None and not states and service_id is None):
                 # Credit only. A board sits in a channel permanently, so anything
                 # that does not change does not belong on it; the links live in /about.
                 children.append(ui.TextDisplay(credit_line(cog.bot.version, self._)))
@@ -295,6 +304,31 @@ class StatusLayout(ui.LayoutView):
         has_auth = any(item.get("requiresAuth") for item in items)
         lines = cog._detail_lines(items, has_auth, self.healthy, self.page_url, _)
         return state, *self._listing(title, lines)
+
+    def _single(self, service_id: str) -> tuple[Any, ...]:
+        cog, _ = self.cog, self._
+        service = next(
+            (s for s in cog.visible_services(self.data) if str(s.get("id") or "") == service_id),
+            None,
+        )
+        if service is None:
+            return self._missing(service_id)
+        group = str(service.get("group") or "")
+        sub = " · ".join(part for part in (group, self._checked()) if part)
+        title = f"## {service.get('name') or service_id}\n-# {sub}"
+        lines = cog._detail_lines(
+            [service], bool(service.get("requiresAuth")), self.healthy, self.page_url, _
+        )
+        return status_api.display_state(service), *self._listing(title, lines)
+
+    def _missing(self, name: str) -> tuple[Any, ...]:
+        cog, _ = self.cog, self._
+        title = f"## {name}\n-# {self._checked()}"
+        # TRANSLATORS: On a pinned board for one service, once the status page no
+        # longer lists that service.
+        gone = _("This service isn’t on the board any more. It may have been renamed or removed.")
+        marker = cog.get_state_emoji("DEGRADED", self.healthy)
+        return "DEGRADED", *self._listing(title, [f"{marker} {gone}"])
 
     def _listing(self, title: str, lines: list[str]) -> tuple[Any, ...]:
         heading = self._with_staleness(title)
