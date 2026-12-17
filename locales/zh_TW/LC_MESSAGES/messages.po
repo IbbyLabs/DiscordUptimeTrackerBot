@@ -1067,3 +1067,9 @@ msgstr "已移除 {name} 的看板。"
 msgid "{count} alert setup for a single service is still on."
 msgid_plural "{count} alert setups for single services are still on."
 msgstr[0] "仍有 {count} 個單項服務的通知設定處於開啟狀態。"
+
+msgid "I can’t post in this channel."
+msgstr "我無法在此頻道發文。"
+
+msgid "Give Uptime Tracker View Channel and Send Messages here, or run this in another channel."
+msgstr "請在這裡給 Uptime Tracker「檢視頻道」與「傳送訊息」權限，或在其他頻道執行此指令。"

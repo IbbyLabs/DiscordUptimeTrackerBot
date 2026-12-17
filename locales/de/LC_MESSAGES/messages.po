@@ -1087,3 +1087,9 @@ msgid "{count} alert setup for a single service is still on."
 msgid_plural "{count} alert setups for single services are still on."
 msgstr[0] "{count} Meldungseinrichtung für einen einzelnen Dienst bleibt aktiv."
 msgstr[1] "{count} Meldungseinrichtungen für einzelne Dienste bleiben aktiv."
+
+msgid "I can’t post in this channel."
+msgstr "Ich kann in diesem Kanal nicht posten."
+
+msgid "Give Uptime Tracker View Channel and Send Messages here, or run this in another channel."
+msgstr "Gib Uptime Tracker hier „Kanal ansehen“ und „Nachrichten senden“ oder führe den Befehl in einem anderen Kanal aus."

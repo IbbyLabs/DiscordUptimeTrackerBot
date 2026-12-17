@@ -399,9 +399,10 @@ class FakeChannel(discord.TextChannel):
 
 
 class FakeInteraction:
-    def __init__(self, channel: FakeChannel) -> None:
+    def __init__(self, channel: FakeChannel, perms: discord.Permissions | None = None) -> None:
         self.guild = SimpleNamespace(id=1)
         self.guild_id = 1
+        self.app_permissions = perms if perms is not None else discord.Permissions(view_channel=True, send_messages=True)
         self.channel = channel
         self.channel_id = channel.id
         self.replies: list[Any] = []
@@ -875,3 +876,33 @@ def test_the_server_wide_setup_is_never_blocked_at_the_cap() -> None:
     asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, FakeInteraction(channel)), None))
     assert db.tracked == [("1", "50", "777")]
     assert db.alerts == [("1", "50", None, None)]
+
+
+def test_setup_in_a_channel_the_bot_cannot_see_says_so_and_saves_nothing() -> None:
+    cog, db, channel = _command_cog()
+    interaction = FakeInteraction(channel, discord.Permissions.none())
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), None))
+    assert channel.sent == [] and db.tracked == []
+    reply = _body(interaction.replies[-1])
+    assert "can’t post in this channel" in reply and "Send Messages" in reply
+
+
+def test_setup_turns_a_refused_board_post_into_the_same_notice() -> None:
+    cog, db, channel = _command_cog()
+
+    async def refuse(**_kwargs):
+        raise _http_error(discord.Forbidden, 403)
+
+    channel.send = refuse  # type: ignore[method-assign]
+    interaction = FakeInteraction(channel)
+    asyncio.run(UptimeCog.setup_tracker.callback(cog, cast(Any, interaction), None))
+    assert db.tracked == []
+    assert "can’t post in this channel" in _body(interaction.replies[-1])
+
+
+def test_alerts_in_a_channel_the_bot_cannot_post_in_say_so_and_save_nothing() -> None:
+    cog, db, channel = _command_cog()
+    interaction = FakeInteraction(channel, discord.Permissions(view_channel=True))
+    asyncio.run(UptimeCog.setup_alerts.callback(cog, cast(Any, interaction), None))
+    assert db.alerts == []
+    assert "can’t post in this channel" in _body(interaction.replies[-1])

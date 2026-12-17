@@ -1555,6 +1555,28 @@ class UptimeCog(commands.Cog):
             **settings,
         )
 
+    @staticmethod
+    def bot_can_post(interaction: discord.Interaction) -> bool:
+        """Whether the bot may see and post in the channel a command was run in."""
+        perms = interaction.app_permissions
+        in_thread = isinstance(interaction.channel, discord.Thread)
+        send = perms.send_messages_in_threads if in_thread else perms.send_messages
+        return bool(perms.view_channel and send)
+
+    def no_access_notice(self, settings: dict[str, Any]) -> NoticeLayout:
+        _ = settings["translate"]
+        return self.notice(
+            # TRANSLATORS: Reply when the bot cannot see or post in the channel the command was run in.
+            _("I can’t post in this channel."),
+            settings,
+            warn=True,
+            # TRANSLATORS: Second line of the reply when the bot cannot post in a channel.
+            detail=_(
+                "Give Uptime Tracker View Channel and Send Messages here, "
+                "or run this in another channel."
+            ),
+        )
+
     def feed_error_notice(self, settings: dict[str, Any]) -> NoticeLayout:
         _ = settings["translate"]
         return NoticeLayout(
@@ -1934,10 +1956,30 @@ class UptimeCog(commands.Cog):
                 ),
             )
             return
+        if not self.bot_can_post(interaction):
+            log.info(
+                "Refused a board setup in a channel the bot cannot post in guild=%s channel=%s",
+                guild_id,
+                interaction.channel_id,
+                extra={"guild_id": guild_id, "channel_id": interaction.channel_id},
+            )
+            await self._reply(interaction, self.no_access_notice(settings))
+            return
         item = {"guild_id": guild_id}
         if target is not None:
             item.update(service=target.key, service_name=target.name)
-        message = await interaction.channel.send(view=self.board_layout(data, item, settings))
+        try:
+            message = await interaction.channel.send(view=self.board_layout(data, item, settings))
+        except discord.Forbidden as exc:
+            log.warning(
+                "Discord refused the board post during setup guild=%s channel=%s",
+                guild_id,
+                interaction.channel_id,
+                extra={"guild_id": guild_id, "channel_id": interaction.channel_id,
+                       "error": str(exc)},
+            )
+            await self._reply(interaction, self.no_access_notice(settings))
+            return
         await self.bot.db.upsert_tracked_message(
             guild_id,
             str(interaction.channel_id),
@@ -2014,6 +2056,15 @@ class UptimeCog(commands.Cog):
                     warn=True,
                 ),
             )
+            return
+        if not self.bot_can_post(interaction):
+            log.info(
+                "Refused an alert setup in a channel the bot cannot post in guild=%s channel=%s",
+                interaction.guild_id,
+                channel_id,
+                extra={"guild_id": str(interaction.guild_id), "channel_id": channel_id},
+            )
+            await self._reply(interaction, self.no_access_notice(settings))
             return
         target = None
         if service and service.strip():

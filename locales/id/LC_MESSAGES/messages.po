@@ -1067,3 +1067,9 @@ msgstr "Papan status untuk {name} dihapus."
 msgid "{count} alert setup for a single service is still on."
 msgid_plural "{count} alert setups for single services are still on."
 msgstr[0] "{count} pengaturan notifikasi untuk satu layanan masih aktif."
+
+msgid "I can’t post in this channel."
+msgstr "Aku tidak bisa mengirim di saluran ini."
+
+msgid "Give Uptime Tracker View Channel and Send Messages here, or run this in another channel."
+msgstr "Beri Uptime Tracker izin Lihat Saluran dan Kirim Pesan di sini, atau jalankan perintah ini di saluran lain."
