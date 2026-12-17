@@ -202,6 +202,7 @@ class SetupWizard(WizardPages, ui.LayoutView):
         async def handler(interaction: discord.Interaction) -> None:
             picks = merge_picks(getattr(self.state, kind), shown, list(select.values))
             setattr(self.state, kind, picks)
+            self.state.clash = None
             await self.show(interaction)
         return handler
 
@@ -254,6 +255,7 @@ class SetupWizard(WizardPages, ui.LayoutView):
     async def on_everything(self, interaction: discord.Interaction) -> None:
         state = self.state
         state.everything = not state.everything
+        state.clash = None
         if state.everything:
             state.types, state.hosters, state.singles = [], [], []
             state.queries = {}
@@ -302,6 +304,16 @@ class SetupWizard(WizardPages, ui.LayoutView):
         if page in ("confirm", "failed"):
             await self.save(interaction)
             return
+        if page == "scope":
+            clash = self._clashing_setup()
+            state.clash = clash.key if clash else None
+            if clash is not None:
+                log.info(
+                    "Refused wizard picks that another setup already tracks guild=%s service=%s",
+                    self.guild_id, clash.key, extra=self._extra(service=clash.key),
+                )
+                await self.show(interaction)
+                return
         if page == "board" or (page == "alerts" and not state.no_alerts):
             channel_id = state.board_channel_id if page == "board" else state.alerts_channel_id
             missing = channel_access.missing_for(self.guild, channel_id)
@@ -317,6 +329,12 @@ class SetupWizard(WizardPages, ui.LayoutView):
         state.refused = None
         state.page = STEPS[STEPS.index(page) + 1]
         await self.show(interaction)
+
+    def _clashing_setup(self) -> setups.Setup | None:
+        key = scopes.service_key(self.state.keys())
+        return next(
+            (s for s in self.existing if s.key == key and s.key != self.state.edit_key), None
+        )
 
     async def save(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()

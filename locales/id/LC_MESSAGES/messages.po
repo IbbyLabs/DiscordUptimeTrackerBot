@@ -1592,3 +1592,6 @@ msgstr "Penyiapan dibatalkan. Tidak ada yang disimpan."
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "semuanya"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} sudah melacak persis ini. Edit pengaturan itu, atau ubah pilihanmu."

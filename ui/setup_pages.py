@@ -87,6 +87,8 @@ class WizardState:
     remove_index: int | None = None
     # (channel id, missing permission names) after a refused Next.
     refused: tuple[int, list[str]] | None = None
+    # Key of another setup that already tracks exactly these picks.
+    clash: str | None = None
     result: setups.SaveResult | None = None
     removed_name: str | None = None
 
@@ -479,10 +481,22 @@ class WizardPages:
             ui.TextDisplay("-# " + hint),
             ui.Separator(),
             ui.TextDisplay(self._tracking_text()),
+            *self._clash_text(),
             # TRANSLATORS: Wizard button, goes to the next step.
             self._nav(_("Next"), self.state.has_scope(), back=bool(self.existing)),
         ])
         return [ui.Container(*children, accent_colour=PERIWINKLE)]
+
+    def _clash_text(self) -> list[ui.Item[Any]]:
+        key = self.state.clash
+        setup = next((s for s in self.existing if s.key == key), None) if key is not None else None
+        if setup is None:
+            return []
+        row = setup.board or setup.alerts or {}
+        # TRANSLATORS: Shown on Next when another setup already tracks the same picks.
+        # {channel} is a channel link.
+        text = self._("{channel} already tracks exactly this. Edit that setup, or change your picks.")
+        return [ui.TextDisplay("⚠️ " + text.format(channel=_mention(row.get("channel_id"))))]
 
     def _refusal_text(self, channel_id: int | None) -> str | None:
         refused = self.state.refused

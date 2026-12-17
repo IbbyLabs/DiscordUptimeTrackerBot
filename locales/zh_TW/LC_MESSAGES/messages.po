@@ -1592,3 +1592,6 @@ msgstr "已取消設定。未儲存任何內容。"
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "全部"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} 已在追蹤完全相同的內容。請編輯那個設定，或變更你的選擇。"

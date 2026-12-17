@@ -1592,3 +1592,6 @@ msgstr "セットアップをキャンセルしました。何も保存されて
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "すべて"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} はすでにまったく同じ内容を追跡しています。その設定を編集するか、選択を変更してください。"

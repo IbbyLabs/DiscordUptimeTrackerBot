@@ -1618,3 +1618,6 @@ msgstr "Configuratie geannuleerd. Er is niets opgeslagen."
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "alles"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} volgt precies dit al. Bewerk die instelling of wijzig je keuze."

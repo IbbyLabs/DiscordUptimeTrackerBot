@@ -627,6 +627,48 @@ def test_edit_prefills_and_saves_in_place_without_a_second_board() -> None:
         world.close()
 
 
+def test_picks_another_setup_already_tracks_are_refused_on_next(caplog) -> None:
+    world = World()
+    try:
+        asyncio.run(world.db.upsert_tracked_message("1", "10", "5", "hoster:ElfHosted", "ElfHosted"))
+        asyncio.run(world.db.upsert_tracked_message("1", "20", "6", "host:pengu", "PenguPlay"))
+        world.channels[10].messages[5] = Msg(5, world.channels[10])
+        world.channels[20].messages[6] = Msg(6, world.channels[20])
+
+        # A new setup with the same picks.
+        wizard = world.wizard()
+        press(wizard, "wizard_new")
+        press(wizard, "wizard_pick_hosters", values=["ElfHosted"])
+        with caplog.at_level(logging.INFO, logger="uptimebot.ui.setup_wizard"):
+            press(wizard, "wizard_next")
+        assert wizard.state.page == "scope"
+        assert "<#10> already tracks exactly this" in _body(wizard)
+        assert any("already tracks" in r.getMessage() for r in caplog.records)
+        press(wizard, "wizard_pick_singles", values=["elf-torrentio"])
+        assert "already tracks" not in _body(wizard)
+        press(wizard, "wizard_next")
+        assert wizard.state.page == "board"
+
+        # Editing one setup to match another.
+        wizard = world.wizard()
+        index = [s.key for s in wizard.existing].index("host:pengu")
+        press(wizard, f"wizard_edit_{index}")
+        press(wizard, "wizard_pick_singles", values=[])
+        press(wizard, "wizard_pick_hosters", values=["ElfHosted"])
+        press(wizard, "wizard_next")
+        assert wizard.state.page == "scope" and "<#10> already tracks" in _body(wizard)
+
+        # Editing a setup without changing its picks is not a clash.
+        wizard = world.wizard()
+        index = [s.key for s in wizard.existing].index("hoster:ElfHosted")
+        press(wizard, f"wizard_edit_{index}")
+        press(wizard, "wizard_next")
+        assert wizard.state.page == "board"
+        assert sorted(r["service"] for r in world.boards()) == ["host:pengu", "hoster:ElfHosted"]
+    finally:
+        world.close()
+
+
 def test_moving_a_board_posts_in_the_new_channel_and_deletes_the_old_one() -> None:
     world = World()
     try:

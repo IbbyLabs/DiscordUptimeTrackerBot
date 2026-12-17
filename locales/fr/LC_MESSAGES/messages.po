@@ -1644,3 +1644,6 @@ msgstr "Configuration annulée. Rien n'a été enregistré."
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "tout"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} suit déjà exactement cela. Modifie cette configuration ou change ta sélection."

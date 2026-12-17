@@ -1618,3 +1618,6 @@ msgstr "Kurulum iptal edildi. Hiçbir şey kaydedilmedi."
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "her şey"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} zaten tam olarak bunu takip ediyor. O kurulumu düzenle ya da seçimlerini değiştir."

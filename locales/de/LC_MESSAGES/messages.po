@@ -1618,3 +1618,6 @@ msgstr "Einrichtung abgebrochen. Es wurde nichts gespeichert."
 #: ui/setup_wizard.py:282
 msgid "everything"
 msgstr "alles"
+
+msgid "{channel} already tracks exactly this. Edit that setup, or change your picks."
+msgstr "{channel} verfolgt bereits genau das. Bearbeite diese Einrichtung oder ändere deine Auswahl."
