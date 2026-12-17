@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.15.1...v0.16.0) (2026-12-17)
+
+
+### Features
+
+* **setup:** guided setup wizard for boards and alerts with mixed scopes ([4de1d30](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/4de1d30f45fa23db28654903168d4d964399b268))
+
+
+### Bug Fixes
+
+* say when the bot cannot post in the channel a setup runs in ([a29c718](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/a29c718e33e9dc323a00f436b97f3d80e068602c))
+* **setup:** refuse picks another setup already tracks ([c046afc](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/c046afcfb9b07281ece3c42e32fc9b18c27fdeab))
+
 ## [0.15.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.15.0...v0.15.1) (2026-12-17)
 
 
