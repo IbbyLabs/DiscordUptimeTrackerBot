@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.16.0...v0.16.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **alerts:** run one status check at a time ([ceff559](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/ceff5591adc44c4a1bb2288cd04d138618bbea17))
+
 ## [0.16.0](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.15.1...v0.16.0) (2026-12-17)
 
 
