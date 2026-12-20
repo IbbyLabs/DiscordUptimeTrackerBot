@@ -154,3 +154,23 @@ def test_a_board_that_cannot_be_replaced_does_not_stop_the_others(monkeypatch) -
 
     assert asyncio.run(cog.update_tracked_messages(cast(Any, {"services": []}))) == 1
     assert live.edited == 1
+
+
+def test_two_cycles_at_once_take_turns() -> None:
+    cog = UptimeCog(cast(Any, SimpleNamespace(config=SimpleNamespace(STATUS_API_URL="https://example.com"))))
+    running, most = 0, 0
+
+    async def fetch_status():
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0)
+        running -= 1
+
+    cast(Any, cog).fetch_status = fetch_status
+
+    async def run() -> None:
+        await asyncio.gather(cog.run_status_cycle(), cog.run_status_cycle())
+
+    asyncio.run(run())
+    assert most == 1

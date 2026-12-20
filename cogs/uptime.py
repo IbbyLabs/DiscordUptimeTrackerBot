@@ -264,6 +264,8 @@ class UptimeCog(commands.Cog):
         # command traffic does not reach the status API at all.
         self.last_status: StatusData | None = None
         self._settings_cache: dict[str, dict[str, Any]] = {}
+        # Two cycles at once would both announce the same outage.
+        self._cycle_lock = asyncio.Lock()
         # Boards already warned about as following a service the page dropped.
         self._missing_boards: set[tuple[str, str]] = set()
 
@@ -364,6 +366,10 @@ class UptimeCog(commands.Cog):
             log.exception("Status cycle failed; the next one runs on schedule")
 
     async def run_status_cycle(self) -> tuple[int, int]:
+        async with self._cycle_lock:
+            return await self._run_status_cycle()
+
+    async def _run_status_cycle(self) -> tuple[int, int]:
         data = await self.fetch_status()
         if not data:
             return 0, 0
