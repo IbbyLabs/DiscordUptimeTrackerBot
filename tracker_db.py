@@ -66,6 +66,19 @@ class TrackerDatabase:
             )
             await db.execute(
                 """
+                CREATE TABLE IF NOT EXISTS missed_alerts (
+                    guild_id TEXT NOT NULL,
+                    service TEXT NOT NULL DEFAULT '',
+                    incident_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    tries INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (guild_id, service, incident_id, kind)
+                )
+                """
+            )
+            await db.execute(
+                """
                 CREATE TABLE IF NOT EXISTS panel_messages (
                     guild_id TEXT NOT NULL,
                     panel TEXT NOT NULL,
@@ -346,6 +359,41 @@ class TrackerDatabase:
                     """,
                     [(i,) for i in closed],
                 )
+            await db.commit()
+
+    async def list_missed_alerts(self) -> list[dict[str, Any]]:
+        """Announcements a setup has not had, though other setups may have."""
+
+        async with aiosqlite.connect(self.path) as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                "SELECT guild_id, service, incident_id, kind, tries FROM missed_alerts"
+                " ORDER BY created_at, incident_id"
+            ) as cursor:
+                return [dict(row) for row in await cursor.fetchall()]
+
+    async def add_missed_alerts(self, missed: list[tuple[str, str, str, str]]) -> None:
+        """Each is guild, service, incident and kind. One already held counts another try."""
+
+        async with aiosqlite.connect(self.path) as db:
+            await db.executemany(
+                """
+                INSERT INTO missed_alerts (guild_id, service, incident_id, kind)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(guild_id, service, incident_id, kind) DO UPDATE SET
+                    tries = tries + 1
+                """,
+                missed,
+            )
+            await db.commit()
+
+    async def clear_missed_alerts(self, missed: list[tuple[str, str, str, str]]) -> None:
+        async with aiosqlite.connect(self.path) as db:
+            await db.executemany(
+                "DELETE FROM missed_alerts"
+                " WHERE guild_id = ? AND service = ? AND incident_id = ? AND kind = ?",
+                missed,
+            )
             await db.commit()
 
     async def get_panel_message(self, guild_id: str, panel: str) -> dict[str, str] | None:

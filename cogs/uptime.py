@@ -71,6 +71,9 @@ PIN_NOTICE_SEARCH_LIMIT = 5
 # How long a channel that refused a pin is left alone before the bot tries again.
 PIN_REFUSED_BACKOFF_SECONDS = 6 * 60 * 60
 POST_REFUSED_BACKOFF_SECONDS = 60 * 60
+# How many more times a setup is sent an alert it missed, once a cycle.
+MISSED_ALERT_TRIES = 30
+SEND_ERRORS = (discord.HTTPException, aiohttp.ClientError, asyncio.TimeoutError, OSError)
 PANEL_KEYS = ("outages", "known_issues", "history")
 # The words the page prints when nothing is impacted.
 ALL_CLEAR = "All Systems Operational"
@@ -1182,6 +1185,7 @@ class UptimeCog(commands.Cog):
             log.info("First cycle: recorded %d incidents without announcing.", len(rows))
             return 0
 
+        retried = await self.retry_missed_alerts(rows)
         plan = plan_page_incident_alerts(
             announced=announced,
             rows=rows,
@@ -1190,14 +1194,14 @@ class UptimeCog(commands.Cog):
         if plan["silent"]:
             await self.bot.db.mark_incidents_seen(plan["silent"], closed=True)
         if not plan["open"] and not plan["close"]:
-            return 0
+            return retried
 
         sent, undelivered = await self.send_alerts(plan)
         await self.bot.db.mark_incidents_announced(
             [] if "open" in undelivered else [row["id"] for row in plan["open"]],
             [] if "close" in undelivered else [row["id"] for row in plan["close"]],
         )
-        return sent
+        return retried + sent
 
     async def send_alerts(self, plan: dict[str, Any]) -> tuple[int, set[str]]:
         """One message per announcement, to every configured alert channel.
@@ -1215,13 +1219,41 @@ class UptimeCog(commands.Cog):
         # A kind is undelivered when every channel that was reached refused it.
         attempted: set[str] = set()
         delivered: set[str] = set()
+        missed: list[tuple[str, str, str, str]] = []
         for item in channels:
             channel_plan = self.alert_plan_for(plan, item)
             if not channel_plan["open"] and not channel_plan["close"]:
                 continue
+            reached, done, failed = await self.send_alert_messages(item, channel_plan)
+            sent += len(done)
+            delivered |= done
+            if reached:
+                attempted |= done | failed
+            missed += self.missed_alert_keys(item, channel_plan, failed)
+        undelivered = attempted - delivered
+        if undelivered:
+            log.warning("Alerts not delivered to any channel, retrying next cycle: %s", sorted(undelivered))
+        # An undelivered kind goes to every channel again, so it is not also kept per setup.
+        missed = [key for key in missed if key[3] not in undelivered]
+        if missed:
+            log.warning("Alerts missed by %d setups, retrying those next cycle", len({key[:2] for key in missed}))
+            await self.bot.db.add_missed_alerts(missed)
+        return sent, undelivered
+
+    async def send_alert_messages(
+        self, item: dict[str, Any], channel_plan: dict[str, Any]
+    ) -> tuple[bool, set[str], set[str]]:
+        """Send one setup its part of a plan: whether the channel was found, the kinds sent, the kinds not sent."""
+
+        wanted = {kind for kind in ("open", "close") if channel_plan[kind]}
+        done: set[str] = set()
+        reached = False
+        try:
             channel = await self.resolve_tracker_channel(int(item["channel_id"]))
             if channel is None:
-                continue
+                log.warning("Alert channel %s could not be reached", item["channel_id"])
+                return False, done, wanted
+            reached = True
             guild_id = str(item.get("guild_id"))
             settings = await self.guild_render_settings(guild_id)
             live_url = await self.panel_jump_url(guild_id, "outages")
@@ -1229,19 +1261,69 @@ class UptimeCog(commands.Cog):
             for kind, heading, lines in build_page_incident_messages(
                 channel_plan, settings.get("translate"), markers
             ):
-                attempted.add(kind)
                 try:
                     await channel.send(
                         view=AlertLayout(self, kind, heading, lines, live_url=live_url, **settings)
                     )
-                    sent += 1
-                    delivered.add(kind)
-                except discord.HTTPException as exc:
+                    done.add(kind)
+                except SEND_ERRORS as exc:
                     log.error("Failed to send an alert in %s: %s", item["channel_id"], exc)
-        undelivered = attempted - delivered
-        if undelivered:
-            log.warning("Alerts not delivered to any channel, retrying next cycle: %s", sorted(undelivered))
-        return sent, undelivered
+        except SEND_ERRORS as exc:
+            log.error("Failed to reach alert channel %s: %s", item["channel_id"], exc)
+        return reached, done, wanted - done
+
+    @staticmethod
+    def missed_alert_keys(
+        item: dict[str, Any], channel_plan: dict[str, Any], kinds: set[str]
+    ) -> list[tuple[str, str, str, str]]:
+        return [
+            (str(item["guild_id"]), str(item.get("service") or ""), str(row["id"]), kind)
+            for kind in sorted(kinds)
+            for row in channel_plan[kind]
+        ]
+
+    async def retry_missed_alerts(self, rows: list[dict[str, Any]]) -> int:
+        """Send each setup the alerts it missed, while they are still true."""
+
+        db = self.bot.db
+        missed = await db.list_missed_alerts() if db is not None else []
+        if not missed:
+            return 0
+        setups = {
+            (str(item["guild_id"]), str(item.get("service") or "")): item
+            for item in await db.list_alert_channels()
+        }
+        by_id = {str(row["id"]): row for row in rows}
+        due: dict[tuple[str, str], dict[str, Any]] = {}
+        finished: list[tuple[str, str, str, str]] = []
+        for entry in missed:
+            setup = (entry["guild_id"], entry["service"])
+            row = by_id.get(entry["incident_id"])
+            kind = entry["kind"]
+            still_true = row is not None and (row["closed_at"] is None) == (kind == "open")
+            if entry["tries"] >= MISSED_ALERT_TRIES:
+                log.error(
+                    "Gave up on an alert after %d tries guild=%s incident=%s kind=%s",
+                    entry["tries"], entry["guild_id"], entry["incident_id"], kind,
+                )
+            elif setup in setups and still_true:
+                due.setdefault(setup, {"open": [], "close": [], "all_clear": False})[kind].append(row)
+                continue
+            finished.append((*setup, entry["incident_id"], kind))
+        sent = 0
+        again: list[tuple[str, str, str, str]] = []
+        for setup, plan in due.items():
+            _reached, done, failed = await self.send_alert_messages(setups[setup], plan)
+            sent += len(done)
+            finished += self.missed_alert_keys(setups[setup], plan, done)
+            again += self.missed_alert_keys(setups[setup], plan, failed)
+        if finished:
+            await db.clear_missed_alerts(finished)
+        if again:
+            await db.add_missed_alerts(again)
+        if sent:
+            log.info("Sent %d alerts that had been missed", sent)
+        return sent
 
     def alert_plan_for(self, plan: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
         """The part of a plan one alert channel hears about.
