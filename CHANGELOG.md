@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.2](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.16.1...v0.16.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **alerts:** retry an alert for each server that missed it ([1db4fb2](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/commit/1db4fb2ac1ba89af4361ab012bfbc48382cb7be4))
+
 ## [0.16.1](https://github.com/IbbyLabs/DiscordUptimeTrackerBot/compare/v0.16.0...v0.16.1) (2026-12-20)
 
 
